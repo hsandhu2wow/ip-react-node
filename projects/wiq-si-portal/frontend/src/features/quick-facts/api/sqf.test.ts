@@ -207,6 +207,60 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
     ['YDAY wrapper cards not an array', { YDAY: { cards: 'not cards' } }],
     ['malformed period card', { WTD: [{}] }],
     ['unsupported period key', { TODAY: [] }],
+    ['infoNumbers not an array', [card('sales', { infoNumbers: {} })]],
+    ['infoNumbers entry missing displayValue', [card('sales', { infoNumbers: [{ text: 'Sales' }] })]],
+    ['infoNumbers displayValue has wrong type', [card('sales', {
+      infoNumbers: [{ displayValue: {}, text: 'Sales' }],
+    })]],
+    ['infoNumbers text has wrong type', [card('sales', {
+      infoNumbers: [{ displayValue: '42', text: 42 }],
+    })]],
+    ['infoNumbers optional field has wrong type', [card('sales', {
+      infoNumbers: [{ displayValue: '42', text: 'Sales', color: 42 }],
+    })]],
+    ['infoNumbers infoMessage has wrong type', [card('sales', {
+      infoNumbers: [{ displayValue: '42', text: 'Sales', infoMessage: {} }],
+    })]],
+    ['infoNumbers val has wrong type', [card('sales', {
+      infoNumbers: [{ displayValue: '42', text: 'Sales', val: '42' }],
+    })]],
+    ['dropdowns not an array', [card('sales', { dropdowns: {} })]],
+    ['dropdown data not an array', [card('sales', { dropdowns: [{ key: 'period', data: {} }] })]],
+    ['dropdown option malformed', [card('sales', { dropdowns: [{ key: 'period', data: [null] }] })]],
+    ['dropdown option missing text', [card('sales', { dropdowns: [{ key: 'period', data: [{ key: 'WTD' }] }] })]],
+    ['expandable_list not an array', [card('sales', { expandable_list: {} })]],
+    ['expandable_list item missing header', [card('sales', { expandable_list: [{}] })]],
+    ['cards not an array', [card('sales', { cards: {}, filterKeys: { period: 'day' } })]],
+    ['nested card malformed', [card('sales', { cards: [null], filterKeys: { period: 'day' } })]],
+    ['nested card malformed content', [card('sales', {
+      cards: [card('sales-wtd', { infoNumbers: {} })],
+      filterKeys: { period: 'day' },
+    })]],
+    ['filterKeys not a record', [card('sales', { cards: [], filterKeys: ['day'] })]],
+    ['tabs not an array', [card('sales', { tabs: {} })]],
+    ['tab malformed', [card('sales', { tabs: [null] })]],
+    ['tab chart data malformed', [card('sales', {
+      tabs: [{ chartData: { chartType: 'bar', chartOptions: 'bad', datasets: {} } }],
+    })]],
+    ['chartOptions not a record', [card('sales', {
+      chartData: {
+        chartType: 'pie',
+        chartOptions: 'not options',
+        datasets: { Bar_1: { data: [{ value: 42, color: '#123456' }] } },
+      },
+    })]],
+    ['chart row malformed', [card('sales', {
+      chartData: {
+        chartType: 'bar',
+        chartOptions: {},
+        datasets: { Bar_1: { data: [null] } },
+      },
+    })]],
+    ['table header malformed', [card('sales', { tableData: { type: 'basic', headers: [null] } })]],
+    ['table row malformed', [card('sales', { tableData: { type: 'basic', data: [null] } })]],
+    ['comments mobile headers not an array', [card('sales', {
+      tableData: { type: 'comments', mobileHeaders: {} },
+    })]],
   ] as const
 
   it('recognizes only a one-record summary page error response', () => {
@@ -237,6 +291,34 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
     vi.spyOn(client, 'get').mockResolvedValue({ data: response } as never)
 
     await expect(getSummaryCards(0, '2026-10-19')).resolves.toEqual(expected)
+  })
+
+  it('accepts valid renderer data on an ordinary metric card', async () => {
+    const response = [card('sales', {
+      cardTitle: 'Sales',
+      cardHeader: '#123456',
+      location: 'National - All',
+      infoNumbers: [{ displayValue: '$42', text: 'Sales', color: '#123456', infoMessage: 'Weekly total', val: 42 }],
+      dropdowns: [{ key: 'period', icon: 'calendar_today', data: [{ key: 'WTD', text: 'Week to date' }] }],
+      filterKeys: { period: 'WTD' },
+      cards: [card('sales-wtd', { keys: { period: 'WTD' } })],
+      expandable_list: [{ header: 'Sales details', content: '<p>Details</p>', isExpanded: false }],
+      tabs: [{ tabName: 'Week', chartData: {
+        chartType: 'bar',
+        chartOptions: { labels: ['WTD'], padding: { top: 4 } },
+        datasets: { Bar_1: { data: [{ value: 42, color: '#123456', dataLabel: '$42', tooltip: 'Weekly sales' }] } },
+      } }],
+      tableData: {
+        type: 'basic',
+        headers: [{ text: 'Store', tooltip: 'Store name' }],
+        data: [{ column0: { displayValue: 'Central' } }],
+      },
+    })]
+    vi.spyOn(client, 'get').mockResolvedValue({ data: response } as never)
+
+    await expect(getSummaryCards(0, '2026-10-19')).resolves.toMatchObject([
+      { cardName: 'sales', jsId: 'js-sales-summary-card-0', infoNumbers: response[0].infoNumbers },
+    ])
   })
 
   it('preserves unknown mixed-chart fields', async () => {

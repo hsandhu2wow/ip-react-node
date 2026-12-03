@@ -82,6 +82,134 @@ function isArrayOf(
   return Array.isArray(value) && value.every(validate)
 }
 
+function isInfoNumber(value: unknown): boolean {
+  return isRecord(value) &&
+    (typeof value.displayValue === 'string' || typeof value.displayValue === 'number') &&
+    typeof value.text === 'string' &&
+    isOptionalField(value, 'color', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'infoMessage', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'val', entry => typeof entry === 'number' && Number.isFinite(entry))
+}
+
+function isDropdownOption(value: unknown): boolean {
+  return isRecord(value) &&
+    typeof value.key === 'string' &&
+    typeof value.text === 'string'
+}
+
+function isDropdown(value: unknown): boolean {
+  return isRecord(value) &&
+    typeof value.key === 'string' &&
+    isOptionalField(value, 'icon', entry => typeof entry === 'string') &&
+    isArrayOf(value.data, isDropdownOption)
+}
+
+function isExpandableItem(value: unknown): boolean {
+  return isRecord(value) &&
+    typeof value.header === 'string' &&
+    isOptionalField(value, 'content', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'isExpanded', entry => typeof entry === 'boolean')
+}
+
+function isChartDataRow(value: unknown): boolean {
+  return isRecord(value) &&
+    typeof value.value === 'number' && Number.isFinite(value.value) &&
+    typeof value.color === 'string' &&
+    isOptionalField(value, 'dataLabel', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'tooltip', entry => typeof entry === 'string')
+}
+
+function isChartDataset(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  const isNeedleData = (needle: unknown) =>
+    isRecord(needle) &&
+    typeof needle.value === 'number' && Number.isFinite(needle.value) &&
+    typeof needle.color === 'string' &&
+    (typeof needle.dataLabel === 'string' ||
+      isArrayOf(needle.dataLabel, entry => typeof entry === 'string'))
+  return isOptionalField(value, 'data', entry => isArrayOf(entry, isChartDataRow)) &&
+    isOptionalField(value, '_data', entry => isArrayOf(entry, isChartDataRow)) &&
+    isOptionalField(value, 'barThickness', entry => typeof entry === 'number' && Number.isFinite(entry)) &&
+    isOptionalField(value, 'needleData', isNeedleData)
+}
+
+function isChartData(value: unknown): boolean {
+  if (!isRecord(value) || !isRecord(value.chartOptions)) return false
+  const options = value.chartOptions
+  const validLabels = (labels: unknown) =>
+    isArrayOf(labels, label =>
+      typeof label === 'string' || isArrayOf(label, item => typeof item === 'string'))
+  return (
+    value.chartType === 'bar' ||
+    value.chartType === 'horizontalBar' ||
+    value.chartType === 'pie' ||
+    value.chartType === 'doughnut' ||
+    value.chartType === 'gauge'
+  ) &&
+    isRecordOf(value.datasets, isChartDataset) &&
+    isOptionalField(options, 'labels', validLabels) &&
+    isOptionalField(options, 'stacked', entry => typeof entry === 'boolean') &&
+    isOptionalField(options, 'displayColors', entry => typeof entry === 'boolean') &&
+    isOptionalField(options, 'showCustomTooltip', entry => typeof entry === 'boolean') &&
+    isOptionalField(options, 'hasFixedDataLabel', entry => typeof entry === 'boolean') &&
+    isOptionalField(options, 'displayDataLabelIndex', entry => typeof entry === 'number' && Number.isFinite(entry)) &&
+    isOptionalField(options, 'padding', isRecord) &&
+    isOptionalField(options, 'hideLabels', entry => typeof entry === 'boolean') &&
+    isOptionalField(options, 'showOnlyDataSet', entry => typeof entry === 'string') &&
+    isOptionalField(options, 'gradientColors', entry => isArrayOf(entry, item => typeof item === 'string')) &&
+    isOptionalField(options, 'emptyGaugeColor', entry => typeof entry === 'string') &&
+    isOptionalField(options, 'hideScale', entry => typeof entry === 'boolean') &&
+    isOptionalField(options, 'showTooltipColorIndex', entry => typeof entry === 'number' && Number.isFinite(entry))
+}
+
+function isTableHeader(value: unknown): boolean {
+  return typeof value === 'string' ||
+    (isRecord(value) &&
+      typeof value.text === 'string' &&
+      isOptionalField(value, 'tooltip', entry => typeof entry === 'string'))
+}
+
+function isTableRow(value: unknown): boolean {
+  return isRecord(value)
+}
+
+function isTableData(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  const isHeaderArray = (entry: unknown) => isArrayOf(entry, isTableHeader)
+  const isRowArray = (entry: unknown) => isArrayOf(entry, isTableRow)
+  const isOptionalArray = (
+    record: Record<string, unknown>,
+    key: string,
+    validate: (entry: unknown) => boolean,
+    allowNonArray: boolean,
+  ) => record[key] === undefined || record[key] === null ||
+    (Array.isArray(record[key]) ? validate(record[key]) : allowNonArray)
+  const isScrollHelpText = (entry: unknown) =>
+    isRecord(entry) &&
+    isOptionalField(entry, 'desktop', value => typeof value === 'string') &&
+    isOptionalField(entry, 'mobile', value => typeof value === 'string')
+  const isCommentsTable = value.type === 'comments'
+  return isOptionalField(value, 'type', entry => entry === 'basic' || entry === 'nested' || entry === 'comments') &&
+    isOptionalArray(value, 'headers', isHeaderArray, !isCommentsTable) &&
+    isOptionalArray(value, 'data', isRowArray, !isCommentsTable) &&
+    isOptionalArray(value, 'footer', isRowArray, true) &&
+    isOptionalArray(value, 'mobileHeaders', isHeaderArray, !isCommentsTable) &&
+    isOptionalArray(value, 'mobileData', isRowArray, !isCommentsTable) &&
+    isOptionalField(value, 'scrollHelpText', isScrollHelpText) &&
+    isOptionalField(value, 'richText', entry => typeof entry === 'string')
+}
+
+function isTab(value: unknown): boolean {
+  return isRecord(value) &&
+    isOptionalField(value, 'tabName', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'label', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'richText', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'reportingTime', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'chartData', isChartData) &&
+    isOptionalField(value, 'tableData', isTableData) &&
+    isOptionalField(value, 'infoNumbers', entry => isArrayOf(entry, isInfoNumber))
+}
+
 function isAxisConfig(value: unknown, allowOutlineDataPoints = false): boolean {
   if (!isRecord(value)) return false
   return isOptionalField(value, 'title', isStringOrNull) &&
@@ -225,8 +353,28 @@ export function isSummaryPageErrorResponse(response: unknown): response is [ISQF
 function isMetricCard(value: unknown): value is ISQFMetricCard {
   return isRecord(value) &&
     typeof value.cardName === 'string' &&
-    typeof value.cardType === 'string' &&
-    CARD_TYPES.has(value.cardType as ISQFMetricCard['cardType'])
+    CARD_TYPES.has(value.cardType as ISQFMetricCard['cardType']) &&
+    isOptionalField(value, 'cardTitle', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'cardHeader', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'reportingPeriod', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'location', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'breakdownLabelOverride', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'infoNumbers', entry => isArrayOf(entry, isInfoNumber)) &&
+    isOptionalField(value, 'chartData', isChartData) &&
+    isOptionalField(value, 'tableData', isTableData) &&
+    isOptionalField(value, 'tabs', entry => isArrayOf(entry, isTab)) &&
+    isOptionalField(value, 'dropdowns', entry => isArrayOf(entry, isDropdown)) &&
+    isOptionalField(value, 'cards', entry => isArrayOf(entry, isMetricCard)) &&
+    isOptionalField(value, 'filterKeys', entry => isRecord(entry) && Object.values(entry).every(key => typeof key === 'string')) &&
+    isOptionalField(value, 'keys', entry => isRecord(entry) && Object.values(entry).every(key => typeof key === 'string')) &&
+    isOptionalField(value, 'expandable_list', entry => isArrayOf(entry, isExpandableItem)) &&
+    isOptionalField(value, 'customInfoNumbers', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'richText', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'subHeading', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'customDrillDownText', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'updatedTime', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'dataInfo', entry =>
+      isRecord(entry) && typeof entry.title === 'string' && typeof entry.body === 'string')
 }
 
 function isMetricCardArray(value: unknown): value is ISQFMetricCard[] {
