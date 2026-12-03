@@ -1,15 +1,32 @@
-import { describe, it, expect } from 'vitest'
-import { getTitleWidgetCard, isSummaryPageErrorResponse, mapGenericCards } from './sqf'
+import { afterEach, describe, it, expect, vi } from 'vitest'
+import { getTitleWidgetCard, getSummaryCards, isSummaryPageErrorResponse, mapGenericCards } from './sqf'
 import type { ISQFMetricCard } from '../../../shared/types/sqf.types'
+import client from '../../../shared/api/client'
 
 const card = (cardName: string, extra: object = {}) => ({ cardName, cardType: 'summary', ...extra }) as ISQFMetricCard
 
+afterEach(() => {
+  vi.restoreAllMocks()
+})
+
 describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
+  const validPageError = {
+    hasError: true as const,
+    errorTitle: 'Summary unavailable',
+    errorMsg: 'Retry later',
+  }
+
+  const malformedPageErrors = [
+    ['missing errorTitle', { hasError: true, errorMsg: 'Retry later' }],
+    ['non-string errorTitle', { ...validPageError, errorTitle: 123 }],
+    ['non-string errorMsg', { ...validPageError, errorMsg: null }],
+    ['non-string subErrorMsg', { ...validPageError, subErrorMsg: 123 }],
+    ['non-string email', { ...validPageError, email: false }],
+  ] as const
+
   it('recognizes only a one-record summary page error response', () => {
     const error = {
-      hasError: true as const,
-      errorTitle: 'Summary unavailable',
-      errorMsg: 'Retry later',
+      ...validPageError,
       subErrorMsg: 'The service is being checked.',
       email: 'support@example.com',
     }
@@ -17,6 +34,18 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
     expect(isSummaryPageErrorResponse([error])).toBe(true)
     expect(isSummaryPageErrorResponse([{ ...error, hasError: 'true' }])).toBe(false)
     expect(isSummaryPageErrorResponse([error, error])).toBe(false)
+  })
+
+  it.each(malformedPageErrors)('rejects malformed summary error field: %s', (_field, record) => {
+    expect(isSummaryPageErrorResponse([record])).toBe(false)
+  })
+
+  it.each(malformedPageErrors)('throws for a malformed API summary error: %s', async (_field, record) => {
+    vi.spyOn(client, 'get').mockResolvedValue({ data: [record] } as never)
+
+    await expect(getSummaryCards(0, '2026-10-19')).rejects.toThrow(
+      'Invalid SQF summary page error response: expected string errorTitle and errorMsg, and optional string subErrorMsg and email.',
+    )
   })
 
   it('assigns jsId by index among non-error cards and apiType generic', () => {

@@ -36,10 +36,26 @@ export async function getSupportEmail(portal: 'SQF' | 'BQF' = 'SQF'): Promise<st
 
 type CardsResponse = ISQFCardsResponse
 
-export function isSummaryPageErrorResponse(response: unknown): response is [ISQFSummaryPageError] {
+function hasSummaryPageErrorMarker(response: unknown): response is [Record<string, unknown>] {
   if (!Array.isArray(response) || response.length !== 1) return false
   const record = response[0]
-  return !!record && typeof record === 'object' && !Array.isArray(record) && record.hasError === true
+  return !!record && typeof record === 'object' && !Array.isArray(record) &&
+    (record as Record<string, unknown>).hasError === true
+}
+
+function isSummaryPageErrorRecord(record: Record<string, unknown>): boolean {
+  return typeof record.errorTitle === 'string' &&
+    typeof record.errorMsg === 'string' &&
+    (record.subErrorMsg === undefined || typeof record.subErrorMsg === 'string') &&
+    (record.email === undefined || typeof record.email === 'string')
+}
+
+export function isSummaryPageErrorResponse(response: unknown): response is [ISQFSummaryPageError] {
+  return hasSummaryPageErrorMarker(response) && isSummaryPageErrorRecord(response[0])
+}
+
+function isRegularSummaryCardsResponse(response: ISQFSummaryCardsResponse): response is ISQFCardsResponse {
+  return !Array.isArray(response) || !hasSummaryPageErrorMarker(response)
 }
 
 export function getTitleWidgetCard(response: ISQFSummaryCardsResponse | undefined): IQuickFactsTitleWidget | null {
@@ -134,8 +150,16 @@ export async function getSummaryCards(
     ? `/sqf/summaryCards/${apiDepth}/${date}/${code}`
     : `/sqf/summaryCards/0/${date}`
   const res = await client.get<ISQFSummaryCardsResponse>(path)
-  if (isSummaryPageErrorResponse(res.data)) return res.data
-  return mapGenericCards(res.data)
+  if (hasSummaryPageErrorMarker(res.data)) {
+    if (!isSummaryPageErrorResponse(res.data)) {
+      throw new Error(
+        'Invalid SQF summary page error response: expected string errorTitle and errorMsg, and optional string subErrorMsg and email.',
+      )
+    }
+    return res.data
+  }
+  if (isRegularSummaryCardsResponse(res.data)) return mapGenericCards(res.data)
+  throw new Error('Invalid SQF summary cards response.')
 }
 
 /**
