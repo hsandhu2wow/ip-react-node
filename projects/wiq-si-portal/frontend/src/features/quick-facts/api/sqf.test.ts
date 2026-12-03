@@ -23,6 +23,57 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
     ['non-string subErrorMsg', { ...validPageError, subErrorMsg: 123 }],
     ['non-string email', { ...validPageError, email: false }],
   ] as const
+  const supportedSummaryResponses = [
+    ['card array', [card('sales')], [{
+      ...card('sales'),
+      jsId: 'js-sales-summary-card-0',
+      apiType: 'generic',
+      tableOnly: false,
+    }]],
+    ['cards wrapper', { cards: [card('sales')], sortBy: 'az' }, {
+      cards: [{
+        ...card('sales'),
+        jsId: 'js-sales-summary-card-0',
+        apiType: 'generic',
+        tableOnly: false,
+      }],
+      sortBy: 'az',
+    }],
+    ['WTD/YDAY periods', { WTD: [card('sales')], YDAY: { cards: [card('stockloss')], sortBy: 'az' } }, {
+      WTD: [{
+        ...card('sales'),
+        jsId: 'js-sales-summary-card-0',
+        apiType: 'generic',
+        tableOnly: false,
+      }],
+      YDAY: {
+        cards: [{
+          ...card('stockloss'),
+          jsId: 'js-stockloss-summary-card-0',
+          apiType: 'generic',
+          tableOnly: false,
+        }],
+        sortBy: 'az',
+      },
+    }],
+    ['empty no-data object', {}, {}],
+  ] as const
+  const malformedSummaryResponses = [
+    ['null', null],
+    ['string primitive', 'not cards'],
+    ['numeric primitive', 42],
+    ['boolean primitive', true],
+    ['card missing required fields', [{}]],
+    ['card array containing null', [null]],
+    ['cards property not an array', { cards: { cardName: 'sales' } }],
+    ['cards array with malformed card', { cards: [{}] }],
+    ['unsupported card type', [card('sales', { cardType: 'unknown' })]],
+    ['wrapper sortBy not a string', { cards: [], sortBy: 1 }],
+    ['null WTD period', { WTD: null }],
+    ['YDAY wrapper cards not an array', { YDAY: { cards: 'not cards' } }],
+    ['malformed period card', { WTD: [{}] }],
+    ['unsupported period key', { TODAY: [] }],
+  ] as const
 
   it('recognizes only a one-record summary page error response', () => {
     const error = {
@@ -45,6 +96,20 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
 
     await expect(getSummaryCards(0, '2026-10-19')).rejects.toThrow(
       'Invalid SQF summary page error response: expected string errorTitle and errorMsg, and optional string subErrorMsg and email.',
+    )
+  })
+
+  it.each(supportedSummaryResponses)('accepts supported summary response container: %s', async (_label, response, expected) => {
+    vi.spyOn(client, 'get').mockResolvedValue({ data: response } as never)
+
+    await expect(getSummaryCards(0, '2026-10-19')).resolves.toEqual(expected)
+  })
+
+  it.each(malformedSummaryResponses)('throws for malformed summary response container: %s', async (_label, response) => {
+    vi.spyOn(client, 'get').mockResolvedValue({ data: response } as never)
+
+    await expect(getSummaryCards(0, '2026-10-19')).rejects.toThrow(
+      'Invalid SQF summary cards response:',
     )
   })
 

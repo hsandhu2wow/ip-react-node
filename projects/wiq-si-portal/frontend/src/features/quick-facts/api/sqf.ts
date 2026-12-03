@@ -36,11 +36,25 @@ export async function getSupportEmail(portal: 'SQF' | 'BQF' = 'SQF'): Promise<st
 
 type CardsResponse = ISQFCardsResponse
 
+const CARD_TYPES: ReadonlySet<ISQFMetricCard['cardType']> = new Set([
+  'summary',
+  'details',
+  'SUMMARY',
+  'DETAIL',
+  'Summary',
+  'Details',
+])
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) return false
+  const prototype = Object.getPrototypeOf(value)
+  return prototype === Object.prototype || prototype === null
+}
+
 function hasSummaryPageErrorMarker(response: unknown): response is [Record<string, unknown>] {
   if (!Array.isArray(response) || response.length !== 1) return false
   const record = response[0]
-  return !!record && typeof record === 'object' && !Array.isArray(record) &&
-    (record as Record<string, unknown>).hasError === true
+  return isRecord(record) && record.hasError === true
 }
 
 function isSummaryPageErrorRecord(record: Record<string, unknown>): boolean {
@@ -54,8 +68,43 @@ export function isSummaryPageErrorResponse(response: unknown): response is [ISQF
   return hasSummaryPageErrorMarker(response) && isSummaryPageErrorRecord(response[0])
 }
 
-function isRegularSummaryCardsResponse(response: ISQFSummaryCardsResponse): response is ISQFCardsResponse {
-  return !Array.isArray(response) || !hasSummaryPageErrorMarker(response)
+function isMetricCard(value: unknown): value is ISQFMetricCard {
+  return isRecord(value) &&
+    typeof value.cardName === 'string' &&
+    typeof value.cardType === 'string' &&
+    CARD_TYPES.has(value.cardType as ISQFMetricCard['cardType'])
+}
+
+function isMetricCardArray(value: unknown): value is ISQFMetricCard[] {
+  return Array.isArray(value) && value.every(isMetricCard)
+}
+
+function hasOnlyKeys(record: Record<string, unknown>, allowedKeys: readonly string[]): boolean {
+  return Object.keys(record).every(key => allowedKeys.includes(key))
+}
+
+function isCardsWrapper(value: unknown, allowedKeys: readonly string[]): boolean {
+  return isRecord(value) &&
+    hasOnlyKeys(value, allowedKeys) &&
+    isMetricCardArray(value.cards) &&
+    (value.sortBy === undefined || typeof value.sortBy === 'string')
+}
+
+function isPeriodValue(value: unknown): boolean {
+  return isMetricCardArray(value) || isCardsWrapper(value, ['cards', 'sortBy'])
+}
+
+function isRegularSummaryCardsResponse(response: unknown): response is ISQFCardsResponse {
+  if (isMetricCardArray(response)) return true
+  if (!isRecord(response)) return false
+  if ('cards' in response) {
+    return isCardsWrapper(response, ['cards', 'sortBy', 'widget_card'])
+  }
+  if (!hasOnlyKeys(response, ['WTD', 'YDAY', 'widget_card'])) return false
+  for (const period of ['WTD', 'YDAY'] as const) {
+    if (Object.prototype.hasOwnProperty.call(response, period) && !isPeriodValue(response[period])) return false
+  }
+  return true
 }
 
 export function getTitleWidgetCard(response: ISQFSummaryCardsResponse | undefined): IQuickFactsTitleWidget | null {
@@ -158,8 +207,12 @@ export async function getSummaryCards(
     }
     return res.data
   }
-  if (isRegularSummaryCardsResponse(res.data)) return mapGenericCards(res.data)
-  throw new Error('Invalid SQF summary cards response.')
+  if (!isRegularSummaryCardsResponse(res.data)) {
+    throw new Error(
+      'Invalid SQF summary cards response: expected an array of metric cards, a { cards } response, or WTD/YDAY period values.',
+    )
+  }
+  return mapGenericCards(res.data)
 }
 
 /**
