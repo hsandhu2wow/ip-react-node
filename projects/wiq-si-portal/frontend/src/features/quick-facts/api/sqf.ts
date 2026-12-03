@@ -159,7 +159,9 @@ function isChartData(value: unknown): boolean {
     isOptionalField(options, 'gradientColors', entry => isArrayOf(entry, item => typeof item === 'string')) &&
     isOptionalField(options, 'emptyGaugeColor', entry => typeof entry === 'string') &&
     isOptionalField(options, 'hideScale', entry => typeof entry === 'boolean') &&
-    isOptionalField(options, 'showTooltipColorIndex', entry => typeof entry === 'number' && Number.isFinite(entry))
+    isOptionalField(options, 'showTooltipColorIndex', entry => typeof entry === 'number' && Number.isFinite(entry)) &&
+    (value.chartType !== 'gauge' ||
+      (Array.isArray(options.gradientColors) && options.gradientColors.length >= 3))
 }
 
 function isTableHeader(value: unknown): boolean {
@@ -177,24 +179,18 @@ function isTableData(value: unknown): boolean {
   if (!isRecord(value)) return false
   const isHeaderArray = (entry: unknown) => isArrayOf(entry, isTableHeader)
   const isRowArray = (entry: unknown) => isArrayOf(entry, isTableRow)
-  const isOptionalArray = (
-    record: Record<string, unknown>,
-    key: string,
-    validate: (entry: unknown) => boolean,
-    allowNonArray: boolean,
-  ) => record[key] === undefined || record[key] === null ||
-    (Array.isArray(record[key]) ? validate(record[key]) : allowNonArray)
+  const isOptionalArray = (key: string, validate: (entry: unknown) => boolean) =>
+    value[key] === undefined || (Array.isArray(value[key]) && validate(value[key]))
   const isScrollHelpText = (entry: unknown) =>
     isRecord(entry) &&
     isOptionalField(entry, 'desktop', value => typeof value === 'string') &&
     isOptionalField(entry, 'mobile', value => typeof value === 'string')
-  const isCommentsTable = value.type === 'comments'
   return isOptionalField(value, 'type', entry => entry === 'basic' || entry === 'nested' || entry === 'comments') &&
-    isOptionalArray(value, 'headers', isHeaderArray, !isCommentsTable) &&
-    isOptionalArray(value, 'data', isRowArray, !isCommentsTable) &&
-    isOptionalArray(value, 'footer', isRowArray, true) &&
-    isOptionalArray(value, 'mobileHeaders', isHeaderArray, !isCommentsTable) &&
-    isOptionalArray(value, 'mobileData', isRowArray, !isCommentsTable) &&
+    isOptionalArray('headers', isHeaderArray) &&
+    isOptionalArray('data', isRowArray) &&
+    isOptionalArray('footer', isRowArray) &&
+    isOptionalArray('mobileHeaders', isHeaderArray) &&
+    isOptionalArray('mobileData', isRowArray) &&
     isOptionalField(value, 'scrollHelpText', isScrollHelpText) &&
     isOptionalField(value, 'richText', entry => typeof entry === 'string')
 }

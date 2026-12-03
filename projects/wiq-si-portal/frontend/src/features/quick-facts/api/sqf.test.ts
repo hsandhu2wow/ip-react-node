@@ -258,8 +258,26 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
     })]],
     ['table header malformed', [card('sales', { tableData: { type: 'basic', headers: [null] } })]],
     ['table row malformed', [card('sales', { tableData: { type: 'basic', data: [null] } })]],
+    ['basic table headers not an array', [card('sales', { tableData: { type: 'basic', headers: {} } })]],
+    ['basic table data not an array', [card('sales', { tableData: { type: 'basic', data: {} } })]],
+    ['basic table headers null', [card('sales', { tableData: { type: 'basic', headers: null } })]],
+    ['basic table data null', [card('sales', { tableData: { type: 'basic', data: null } })]],
     ['comments mobile headers not an array', [card('sales', {
       tableData: { type: 'comments', mobileHeaders: {} },
+    })]],
+    ['gauge gradient colors missing', [card('sales', {
+      chartData: {
+        chartType: 'gauge',
+        chartOptions: {},
+        datasets: { Bar_1: { data: [{ value: 42, color: '#123456' }] } },
+      },
+    })]],
+    ['gauge gradient colors too short', [card('sales', {
+      chartData: {
+        chartType: 'gauge',
+        chartOptions: { gradientColors: ['#111111', '#222222'] },
+        datasets: { Bar_1: { data: [{ value: 42, color: '#123456' }] } },
+      },
     })]],
   ] as const
 
@@ -318,6 +336,39 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
 
     await expect(getSummaryCards(0, '2026-10-19')).resolves.toMatchObject([
       { cardName: 'sales', jsId: 'js-sales-summary-card-0', infoNumbers: response[0].infoNumbers },
+    ])
+  })
+
+  it('accepts gauges with three gradient colors', async () => {
+    const response = [card('sales', {
+      chartData: {
+        chartType: 'gauge',
+        chartOptions: {
+          gradientColors: ['#111111', '#222222', '#333333'],
+          emptyGaugeColor: '#eeeeee',
+        },
+        datasets: { Bar_1: { data: [{ value: 42, color: '#123456' }] } },
+      },
+    })]
+    vi.spyOn(client, 'get').mockResolvedValue({ data: response } as never)
+
+    await expect(getSummaryCards(0, '2026-10-19')).resolves.toMatchObject([
+      { chartData: { chartOptions: { gradientColors: ['#111111', '#222222', '#333333'] } } },
+    ])
+  })
+
+  it('does not require gauge gradients for non-gauge charts', async () => {
+    const response = [card('sales', {
+      chartData: {
+        chartType: 'pie',
+        chartOptions: { labels: ['Sales'] },
+        datasets: { Bar_1: { data: [{ value: 42, color: '#123456' }] } },
+      },
+    })]
+    vi.spyOn(client, 'get').mockResolvedValue({ data: response } as never)
+
+    await expect(getSummaryCards(0, '2026-10-19')).resolves.toMatchObject([
+      { chartData: { chartType: 'pie' } },
     ])
   })
 
