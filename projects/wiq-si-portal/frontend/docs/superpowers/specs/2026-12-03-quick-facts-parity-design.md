@@ -19,6 +19,33 @@ exact source commit alongside React `origin/dev-branch`. The December 2 audit
 used Angular `f70043094228af5cd369786314a32338b6a80181`; verify that it remains
 the intended comparison point.
 
+### Confirmed implementation baselines — December 3, 2026
+
+Compared Angular `origin/master` at
+`f70043094228af5cd369786314a32338b6a80181` with React starting at
+`aedc6c11f79930a51d8cba184072b0c73c4cd721`. The checked Angular files match
+that master commit. Confirmed the approved scope against:
+
+Paths below are relative to Angular `store-insights/src/app/`:
+
+- `sqf/services/sqf-cards.service.ts`: hierarchy and case-insensitive
+  department/proposition/labour_department axis resolution.
+- `sqf/components/shared/sqf-summary-home/sqf-summary-home.component.{ts,html}`
+  and `sqf/components/shared/sqf-details-home/sqf-details-home.component.html`:
+  summary status gating, structured errors, 64px summary loading, and the null
+  details-card loading path.
+- `sqf/components/sqf-metric-card/sqf-details-card/sqf-details-card.component.html`:
+  50px details spinner.
+- `sqf/components/sqf-metric-card/sqf-summary-card/sqf-summary-card.component.{ts,html,scss}`:
+  API SVG header logo, valid-viewBox aspect ratio, quoted title suffix only
+  when the logo exists, and logo/header layout.
+- `sqf/components/sqf-metric-card/sqf-expandable-list-card/sqf-expandable-list-card.component.{ts,html}`:
+  initially collapsed list with user toggle.
+- `sqf/components/shared/widget-card/widget-card.component.scss`: 56px, 52px
+  and 44px dial breakpoints and narrow-screen caption wrapping.
+
+These behaviors match the approved design; no scope change is required.
+
 This slice includes the confirmed, code-fixable Quick Facts gaps:
 
 - Resolve department-axis children for `department`, `proposition` and
