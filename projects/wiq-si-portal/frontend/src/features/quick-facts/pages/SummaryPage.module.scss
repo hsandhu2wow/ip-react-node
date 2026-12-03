@@ -81,3 +81,27 @@
   color: var(--color-negative);
   font-size: 14px;
 }
+
+.pageError {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  width: 100%;
+  min-height: 500px;
+  font-size: 12px;
+  text-align: center;
+}
+
+.pageErrorImage { width: 64px; }
+
+.pageErrorTitle {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+
+.pageErrorMessage a { color: #333333; text-decoration: underline; }
+
+.pageErrorSubMessage { margin: 0; }

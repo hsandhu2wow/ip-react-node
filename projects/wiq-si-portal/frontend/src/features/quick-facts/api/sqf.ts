@@ -3,6 +3,8 @@ import type {
   ISQFGenericFilter,
   ISQFMetricCard,
   ISQFCardsResponse,
+  ISQFSummaryCardsResponse,
+  ISQFSummaryPageError,
   IQuickFactsTitleWidget,
   IAvailableMetricCards,
   IDataLoadETA,
@@ -34,7 +36,13 @@ export async function getSupportEmail(portal: 'SQF' | 'BQF' = 'SQF'): Promise<st
 
 type CardsResponse = ISQFCardsResponse
 
-export function getTitleWidgetCard(response: ISQFCardsResponse | undefined): IQuickFactsTitleWidget | null {
+export function isSummaryPageErrorResponse(response: unknown): response is [ISQFSummaryPageError] {
+  if (!Array.isArray(response) || response.length !== 1) return false
+  const record = response[0]
+  return !!record && typeof record === 'object' && !Array.isArray(record) && record.hasError === true
+}
+
+export function getTitleWidgetCard(response: ISQFSummaryCardsResponse | undefined): IQuickFactsTitleWidget | null {
   if (!response || Array.isArray(response) || typeof response !== 'object' || !('widget_card' in response)) {
     return null
   }
@@ -121,11 +129,12 @@ export async function getSummaryCards(
   apiDepth: number,
   date: string,
   code?: string
-): Promise<ISQFCardsResponse> {
+): Promise<ISQFSummaryCardsResponse> {
   const path = apiDepth && code
     ? `/sqf/summaryCards/${apiDepth}/${date}/${code}`
     : `/sqf/summaryCards/0/${date}`
-  const res = await client.get<ISQFCardsResponse>(path)
+  const res = await client.get<ISQFSummaryCardsResponse>(path)
+  if (isSummaryPageErrorResponse(res.data)) return res.data
   return mapGenericCards(res.data)
 }
 

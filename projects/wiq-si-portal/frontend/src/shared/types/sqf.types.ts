@@ -314,6 +314,17 @@ export type ISQFCardsResponse =
   | ISQFMetricCard[]
   | { cards: ISQFMetricCard[]; sortBy?: string; widget_card?: IQuickFactsTitleWidget }
 
+/** Page-level error returned as a single record in a summary response. */
+export interface ISQFSummaryPageError {
+  hasError: true
+  errorTitle: string
+  errorMsg: string
+  subErrorMsg?: string
+  email?: string
+}
+
+export type ISQFSummaryCardsResponse = ISQFCardsResponse | [ISQFSummaryPageError]
+
 /** Legacy Seasonal API, separate from the v4 generic metric-card payload. */
 export interface ISeasonalChartAPI { Day: string; Sales: string }
 export interface ISeasonalTableAPI {

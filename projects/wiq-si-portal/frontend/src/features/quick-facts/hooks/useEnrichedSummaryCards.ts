@@ -5,8 +5,13 @@ import { useFilter } from '../../../shared/context/FilterContext'
 import { usePeriodCards } from './usePeriodCards'
 import { useDataLoadETA } from './useDataLoadETA'
 import { stampCutOffTimes } from '../utils/eta'
-import { getTitleWidgetCard } from '../api/sqf'
-import type { ISQFMetricCard, IAvailableMetricCards, IQuickFactsTitleWidget } from '../../../shared/types/sqf.types'
+import { getTitleWidgetCard, isSummaryPageErrorResponse } from '../api/sqf'
+import type {
+  ISQFMetricCard,
+  ISQFSummaryPageError,
+  IAvailableMetricCards,
+  IQuickFactsTitleWidget,
+} from '../../../shared/types/sqf.types'
 
 export interface EnrichedSummaryResult {
   data: ISQFMetricCard[]
@@ -14,6 +19,7 @@ export interface EnrichedSummaryResult {
   isError: boolean
   cardStatus: IAvailableMetricCards
   widgetCard?: IQuickFactsTitleWidget | null
+  pageError?: ISQFSummaryPageError
 }
 
 /**
@@ -33,17 +39,20 @@ export function useEnrichedSummaryCards(): EnrichedSummaryResult {
 
   const cardStatus = statusQuery.data ?? {}
   const apiDepth = selectedNode?.apiDepth ?? 0
+  const pageError = isSummaryPageErrorResponse(summaryQuery.data) ? summaryQuery.data[0] : undefined
 
   const data = useMemo<ISQFMetricCard[]>(
     () =>
-      stampCutOffTimes(periodCards.cards, etaQuery.data, selectedDate).map(card => ({
-        ...card,
-        isDetailsPageAvailable:
-          !!cardStatus[card.cardName]?.details &&
-          apiDepth <= (cardStatus[card.cardName]?.details_last_level ?? 99),
-      })),
+      pageError
+        ? []
+        : stampCutOffTimes(periodCards.cards, etaQuery.data, selectedDate).map(card => ({
+            ...card,
+            isDetailsPageAvailable:
+              !!cardStatus[card.cardName]?.details &&
+              apiDepth <= (cardStatus[card.cardName]?.details_last_level ?? 99),
+          })),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [periodCards.cards, cardStatus, apiDepth, etaQuery.data, selectedDate]
+    [periodCards.cards, cardStatus, apiDepth, etaQuery.data, selectedDate, pageError]
   )
 
   return {
@@ -52,5 +61,6 @@ export function useEnrichedSummaryCards(): EnrichedSummaryResult {
     isError: summaryQuery.isError || statusQuery.isError,
     cardStatus,
     widgetCard: getTitleWidgetCard(summaryQuery.data),
+    pageError,
   }
 }

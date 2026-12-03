@@ -1,10 +1,24 @@
 import { describe, it, expect } from 'vitest'
-import { getTitleWidgetCard, mapGenericCards } from './sqf'
+import { getTitleWidgetCard, isSummaryPageErrorResponse, mapGenericCards } from './sqf'
 import type { ISQFMetricCard } from '../../../shared/types/sqf.types'
 
 const card = (cardName: string, extra: object = {}) => ({ cardName, cardType: 'summary', ...extra }) as ISQFMetricCard
 
 describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
+  it('recognizes only a one-record summary page error response', () => {
+    const error = {
+      hasError: true as const,
+      errorTitle: 'Summary unavailable',
+      errorMsg: 'Retry later',
+      subErrorMsg: 'The service is being checked.',
+      email: 'support@example.com',
+    }
+
+    expect(isSummaryPageErrorResponse([error])).toBe(true)
+    expect(isSummaryPageErrorResponse([{ ...error, hasError: 'true' }])).toBe(false)
+    expect(isSummaryPageErrorResponse([error, error])).toBe(false)
+  })
+
   it('assigns jsId by index among non-error cards and apiType generic', () => {
     const out = mapGenericCards([card('sales'), card('nps', { hasError: true }), card('wastage')]) as ISQFMetricCard[]
     expect(out.map(c => c.jsId)).toEqual(['js-sales-summary-card-0', undefined, 'js-wastage-summary-card-1'])
