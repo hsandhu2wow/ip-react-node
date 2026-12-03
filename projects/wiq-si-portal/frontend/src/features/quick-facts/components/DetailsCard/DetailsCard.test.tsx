@@ -26,9 +26,10 @@ const baseCard: ISQFMetricCard = {
 
 describe('DetailsCard', () => {
   afterEach(() => vi.useRealTimers())
-  it('renders skeleton when isLoading=true', () => {
+  it('renders a labelled progress indicator and no skeleton when isLoading=true', () => {
     renderCard({ isLoading: true })
-    expect(document.querySelector('[data-testid="metric-card-skeleton"]')).not.toBeNull()
+    expect(screen.getByRole('progressbar', { name: /loading metric details/i })).toBeInTheDocument()
+    expect(screen.queryByTestId('metric-card-skeleton')).not.toBeInTheDocument()
   })
 
   it('renders nothing when card.hidden=true', () => {

@@ -71,6 +71,14 @@
   .content { padding-top: 0; padding-right: 0; padding-left: 0; }
 }
 
+.loadingState {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 100%;
+  min-height: 380px;
+}
+
 .errorBanner {
   width: 100%;
   margin: 0 0 16px;

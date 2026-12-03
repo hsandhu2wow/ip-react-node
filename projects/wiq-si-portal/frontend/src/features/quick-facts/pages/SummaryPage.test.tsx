@@ -67,12 +67,13 @@ describe('SummaryPage', () => {
     expect(panelContainer).not.toContainElement(screen.getByRole('heading', { level: 1 }))
   })
 
-  it('shows six placeholders until the hierarchy is ready', () => {
+  it('shows one labelled loading indicator until the hierarchy is ready', () => {
     vi.mocked(useFilter).mockReturnValue({
       ...useFilter(), isLoaded: false, selectedNode: null,
     })
     show()
-    expect(screen.getAllByTestId('metric-card-skeleton')).toHaveLength(6)
+    expect(screen.getByRole('progressbar', { name: /loading summary/i })).toBeInTheDocument()
+    expect(screen.queryByTestId('metric-card-skeleton')).not.toBeInTheDocument()
   })
 
   it('orders cards by configured sequence only, like Angular getCardSequence', () => {

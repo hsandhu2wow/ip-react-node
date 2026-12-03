@@ -19,6 +19,7 @@ import { ProfileCard } from '../components/ProfileCard/ProfileCard'
 import { StellaPanel } from '../../../shared/components/StellaPanel/StellaPanel'
 import { useNotifyPageLoaded } from '../../../shared/context/PageLoadedContext'
 import { TitleWidget } from '../components/TitleWidget/TitleWidget'
+import { Spinner } from '../../../shared/components/Spinner/Spinner'
 
 export function SummaryPage() {
   const { isLoaded, selectedBreakdownAxis, selectedNode } = useFilter()
@@ -78,9 +79,6 @@ export function SummaryPage() {
   // The profile card is not part of the page export (Angular previewTriggered$)
   const previewCards = pageError ? [] : slots.flatMap(slot => (slot.card ? [slot.card] : []))
 
-  // Show skeleton cards while loading (show 6 placeholders)
-  const SKELETON_COUNT = 6
-
   return (
     <main className={styles.page}>
       {/* sqf-summary-home previewTriggered$: the rendered cards, in rendered order */}
@@ -111,11 +109,7 @@ export function SummaryPage() {
 
         <div className="card-grid" ref={gridRef}>
           {isLoading
-            ? Array.from({ length: SKELETON_COUNT }).map((_, i) => (
-                <div key={i} className="metric-card-slot">
-                  <SummaryCard isLoading />
-                </div>
-              ))
+            ? <div className={styles.loadingState}><Spinner diameter={64} label="Loading summary" /></div>
             : pageError
               ? (
                 <section className={styles.pageError} role="alert" data-testid="summary-page-error">
