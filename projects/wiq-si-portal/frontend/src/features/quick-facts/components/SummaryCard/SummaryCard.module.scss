@@ -28,6 +28,70 @@
 }
 .headerWithSubHeading { margin-bottom: 4px; }
 
+/* API logo headers use Angular's title / logo / action grid. */
+.headerWithLogo {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) minmax(0, 64px) 24px;
+  align-items: start;
+  column-gap: 10px;
+  padding: 10px 12px 0;
+}
+
+.headerWithLogo .headerLeft { display: contents; }
+.headerWithLogo .cardTitle {
+  grid-column: 1;
+  grid-row: 1;
+  font-family: Arial, Helvetica, sans-serif;
+  font-size: 16px;
+  line-height: normal;
+  margin-right: 2px;
+  padding: 0;
+  white-space: nowrap;
+}
+.headerWithLogo .subTitle {
+  grid-column: 1 / -1;
+  grid-row: 2;
+}
+.headerWithLogo .headerRight {
+  grid-column: 3;
+  grid-row: 1;
+  margin-top: -3px;
+}
+.headerWithLogo .recognizeBtn { width: 24px; height: 24px; padding: 0; }
+.headerLogoOnly { grid-template-columns: max-content minmax(0, 1fr); }
+.headerLogoOnly .headerLogo { justify-self: center; }
+.headerLogoOnly .headerRight { display: none; }
+
+.headerLogo {
+  grid-column: 2;
+  grid-row: 1;
+  display: block;
+  width: 100%;
+  max-width: 40.3px;
+  height: auto;
+  justify-self: start;
+  object-fit: contain;
+  object-position: right top;
+  margin-top: 1px;
+}
+
+.titleSuffix { display: inline; }
+
+@media (max-width: 768px) {
+  .headerWithLogo {
+    grid-template-columns: minmax(max-content, 1fr) minmax(0, 56px) 24px;
+  }
+  .headerLogoOnly { grid-template-columns: max-content minmax(0, 1fr); }
+  .headerWithLogo .cardTitle {
+    font-size: 18px;
+    margin-right: 0;
+    white-space: normal;
+  }
+  .titleSuffix { display: block; }
+  .headerWithLogo .headerRight { margin-top: -1px; }
+  .headerLogo { max-width: 56px; margin-top: 2px; }
+}
+
 /* Green header band enabled by the API via card.cssClass (Ready to Trade, VSA-10111) */
 .card:global(.header-highlight) .header {
   background: #edf5f0;

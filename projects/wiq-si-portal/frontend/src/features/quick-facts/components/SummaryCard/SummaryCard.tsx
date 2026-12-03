@@ -52,8 +52,27 @@ function getFilteredSubCard(
   )
 }
 
+function getSvgAspectRatio(svgSource: string): string | undefined {
+  const document = new DOMParser().parseFromString(svgSource, 'image/svg+xml')
+  const svg = document.documentElement
+  if (svg.localName !== 'svg') return undefined
+
+  const viewBox = svg.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number)
+  if (
+    !viewBox ||
+    viewBox.length !== 4 ||
+    !viewBox.every(Number.isFinite) ||
+    viewBox[2] <= 0 ||
+    viewBox[3] <= 0
+  ) {
+    return undefined
+  }
+
+  return `${viewBox[2]} / ${viewBox[3]}`
+}
+
 function ExpandableItem({ item, isLast }: { item: IExpandableListItem; isLast: boolean }) {
-  const [open, setOpen] = useState(item.isExpanded ?? false)
+  const [open, setOpen] = useState(false)
   const toggle = () => setOpen(o => !o)
   return (
     <div className={`${styles.expandableItem} ${isLast ? styles.expandableItemLast : ''}`}>
@@ -173,6 +192,15 @@ export function SummaryCard({ card, isLoading, expandTable, axis, supportEmail }
     ? REPORTING_PERIODS[reportingPeriodKey] ?? reportingPeriodKey
     : undefined
   const showRecognize = shouldShowRecognize(cardHeader)
+  const headerIconSrc = card.cardHeaderIcon
+    ? `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(card.cardHeaderIcon)}`
+    : undefined
+  const headerIconAspectRatio = card.cardHeaderIcon
+    ? getSvgAspectRatio(card.cardHeaderIcon)
+    : undefined
+  const quotedTitleSuffix = headerIconSrc
+    ? /^(.*)\s('[^']+')$/.exec(card.cardTitle ?? '')
+    : null
   const cutOffPast = isCutOffTimePast(card.error)
   const isLegacy = !!card.cards && isLegacyBreakdownCard(card)
   // Mirrors Angular SqfSummaryCardComponent.breakdownLabel
@@ -256,11 +284,23 @@ export function SummaryCard({ card, isLoading, expandTable, axis, supportEmail }
     <>
       <div className={[styles.card, card.cssClass].filter(Boolean).join(' ')} id={card.jsId} data-expanded={expanded || expandTable}>
         <div
-          className={`${styles.header} ${subHeading ? styles.headerWithSubHeading : ''}`}
+          className={[
+            styles.header,
+            subHeading ? styles.headerWithSubHeading : '',
+            headerIconSrc ? styles.headerWithLogo : '',
+            headerIconSrc && !showRecognize ? styles.headerLogoOnly : '',
+          ].filter(Boolean).join(' ')}
           style={{ borderTopColor: borderColor }}
         >
           <div className={styles.headerLeft}>
-            <div className={styles.cardTitle}>{card.cardTitle}</div>
+            <div className={styles.cardTitle}>
+              {quotedTitleSuffix ? (
+                <>
+                  {quotedTitleSuffix[1]}{' '}
+                  <span className={styles.titleSuffix}>{quotedTitleSuffix[2]}</span>
+                </>
+              ) : card.cardTitle}
+            </div>
             <div className={styles.subTitle}>
               {location && (
                 <span className={styles.subTitleItem}>
@@ -309,6 +349,14 @@ export function SummaryCard({ card, isLoading, expandTable, axis, supportEmail }
               ))}
             </div>
           </div>
+          {headerIconSrc && (
+            <img
+              className={styles.headerLogo}
+              src={headerIconSrc}
+              style={{ aspectRatio: headerIconAspectRatio }}
+              alt="Card logo"
+            />
+          )}
           {showRecognize && (
             <div className={styles.headerRight}>
               <button

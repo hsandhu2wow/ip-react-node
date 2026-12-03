@@ -173,17 +173,53 @@ describe('SummaryCard', () => {
     expect(screen.queryByText('Includes online orders')).not.toBeInTheDocument()
   })
 
-  it('expands backend HTML sections and respects their initial state', () => {
+  it('starts backend HTML sections collapsed and preserves user toggling', () => {
     renderCard({ card: { ...baseCard, expandable_list: [
       { header: '<b>Closed section</b>', content: '<p>Hidden explanation</p>' },
       { header: 'Open section', content: '<p>Visible explanation</p>', isExpanded: true },
     ] } })
     expect(screen.queryByText('Hidden explanation')).not.toBeInTheDocument()
-    expect(screen.getByText('Visible explanation')).toBeInTheDocument()
+    expect(screen.queryByText('Visible explanation')).not.toBeInTheDocument()
     fireEvent.click(screen.getByText('Closed section'))
     expect(screen.getByText('Hidden explanation')).toBeInTheDocument()
     fireEvent.click(screen.getByText('Open section'))
+    expect(screen.getByText('Visible explanation')).toBeInTheDocument()
+    fireEvent.click(screen.getByText('Open section'))
     expect(screen.queryByText('Visible explanation')).not.toBeInTheDocument()
+  })
+
+  it('renders an encoded SVG header logo, preserves its viewBox ratio, and shows its quoted title suffix', () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 80"><path d="M0 0h1v1z"/></svg>'
+    const card: ISQFMetricCard = {
+      ...baseCard,
+      cardTitle: "Sales 'YTD'",
+      cardHeaderIcon: svg,
+    }
+    renderCard({ card })
+
+    const logo = screen.getByAltText('Card logo')
+    expect(logo).toHaveAttribute(
+      'src',
+      `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`
+    )
+    expect((logo as HTMLImageElement).style.aspectRatio).toBe('120 / 80')
+    expect(screen.getByText('Sales')).toBeInTheDocument()
+    expect(screen.getByText("'YTD'")).toBeInTheDocument()
+  })
+
+  it('does not split a quoted title suffix without a header logo', () => {
+    renderCard({ card: { ...baseCard, cardTitle: "Sales 'YTD'" } })
+
+    expect(screen.getByText("Sales 'YTD'")).toBeInTheDocument()
+    expect(screen.queryByAltText('Card logo')).not.toBeInTheDocument()
+  })
+
+  it('does not apply an aspect ratio to an SVG with an invalid viewBox', () => {
+    const svg = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 0"></svg>'
+    const card: ISQFMetricCard = { ...baseCard, cardHeaderIcon: svg }
+    renderCard({ card })
+
+    expect((screen.getByAltText('Card logo') as HTMLImageElement).style.aspectRatio).toBe('')
   })
 
   it('keeps each section title left of its own drop-down arrow (Angular el-card header)', () => {

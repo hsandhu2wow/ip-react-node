@@ -153,6 +153,7 @@ export interface ISQFMetricCard {
   breakdownLabelOverride?: string
   cardTitle?: string
   cardHeader?: string
+  cardHeaderIcon?: string
   reportingPeriod?: string
   seq?: number
   location?: string
