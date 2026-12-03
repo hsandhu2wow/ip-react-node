@@ -14,6 +14,15 @@ No FastAPI rewrite, Cloud Run move, database migration, identity replacement
 or infrastructure-as-code choice is implemented or approved by these docs.
 Such changes require separate decisions and release plans.
 
+### Current scope exception
+
+Angular `master` at `f70043094228af5cd369786314a32338b6a80181` contains optional
+Graph and Map layouts for Weekly Facts and My Plan. The user explicitly
+deferred those routes on December 3, 2026. Do not implement them or treat them
+as acceptance blockers in the current parity work; the default table workflows
+and their confirmed gaps remain in scope. Reopen this exception only on an
+explicit user request. See the [Weekly/My Plan assessment](weekly-facts-myplan-parity.md#current-scope-decision-december-3-2026).
+
 ## Why migrate?
 
 The product direction to use React is established by the project brief.

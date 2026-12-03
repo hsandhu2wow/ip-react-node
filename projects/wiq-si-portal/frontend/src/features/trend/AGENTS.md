@@ -3,6 +3,15 @@
 Follow the [root guide](../../../AGENTS.md). Both metrics use one renderer;
 do not fork it into separate Weekly/MyPlan implementations.
 
+## Current scope exception
+
+Angular master includes optional Graph and Map routes for Weekly Facts and My
+Plan, but the user explicitly deferred them on December 3, 2026. Do not
+implement those routes in the current parity work unless the user reopens the
+scope. This does not exclude default table parity, shared actions or readiness
+work. The [migration strategy](../../../docs/migration-strategy.md#current-scope-exception)
+is the durable scope record.
+
 ## Trace a change
 
 | Concern | Read first |

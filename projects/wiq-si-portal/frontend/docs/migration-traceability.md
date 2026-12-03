@@ -11,8 +11,11 @@ Angular references below come from the existing October assessments, against
 `store-insights/` at `02a9cf69889d74fb8542ec26c9ecb57aae041278`.
 WF08's [November 18 tooltip follow-up](weekly-facts-myplan-parity.md#latest-continuation-november-18-tooltip-parity)
 rechecks that specific surface against `origin/master` at `2668b4a1b`.
+The [December 3 scope review](weekly-facts-myplan-parity.md#current-scope-decision-december-3-2026)
+records Angular `master` at `f70043094228af5cd369786314a32338b6a80181` and
+explicitly defers its optional Weekly Facts/My Plan Graph and Map routes.
 Other rows retain their recorded baseline; no live-BU review is established.
-Recheck the baseline/intervening changes when resuming migration.
+Refresh the baseline/intervening changes when resuming a feature.
 
 - **Open:** a required foundation is absent or not established.
 - **Partial:** code and regression cases exist, but source cases or acceptance
@@ -72,6 +75,11 @@ present-day implementation inventory.
 | WF13 **Partial** | A1 | [Analytics adapter](../src/shared/utils/analytics.ts), [page events](../src/features/trend/pages/TrendPage.tsx) | [Envelope/dedup/selection](../src/features/trend/pages/TrendPage.actions.test.tsx), [adapter](../src/shared/utils/analytics.test.ts) | Actual identity metadata and approved analytics delivery/count comparison |
 | WF14 **Partial** | A8 | [Preview](../src/shared/components/PreviewDialog/PreviewDialog.tsx), [page capture](../src/shared/utils/cardsCapture.ts), [PDF](../src/shared/utils/pdf.ts), [Slides](../src/shared/utils/gcpSlides.ts) | [Preview orchestration](../src/shared/components/PreviewDialog/PreviewDialog.test.tsx), [capture](../src/shared/utils/cardsCapture.test.ts), [PDF](../src/shared/utils/pdf.test.ts), [Slides](../src/shared/utils/gcpSlides.test.ts) | Real landscape artifacts, fonts, print, attachments, Google access and cleanup; mocks are not artifact acceptance |
 | WF15 **Partial** | A1-A9 | [MSW setup](../src/test/setup.ts), [trend HTTP](../src/features/trend/api/trend.http.test.ts) | HTTP tests exercise endpoints/Fetch; page tests mainly mock query boundaries | Broader real-provider trend integration, sanitized configuration cases and a checked-in paired browser harness; all-BU evidence absent |
+
+**Deferred by explicit scope decision (December 3, 2026):** optional Angular
+master Graph and Map layouts for both metrics. Do not implement or count these
+as current acceptance blockers unless the user explicitly reopens them. The
+table and shared-action gaps listed in WF01-WF15 remain in scope.
 
 ## Quick Facts and shared foundation
 
