@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { getTitleWidgetCard, getSummaryCards, isSummaryPageErrorResponse, mapGenericCards } from './sqf'
-import type { ISQFMetricCard, ISQFSummaryCardsResponse } from '../../../shared/types/sqf.types'
+import type { IQuickFactsMixedChart, ISQFMetricCard, ISQFSummaryCardsResponse } from '../../../shared/types/sqf.types'
 import client from '../../../shared/api/client'
 
 const card = (cardName: string, extra: object = {}) => ({ cardName, cardType: 'summary', ...extra }) as ISQFMetricCard
@@ -15,6 +15,76 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
     errorTitle: 'Summary unavailable',
     errorMsg: 'Retry later',
   }
+  const validMixedChart: IQuickFactsMixedChart = {
+    chart_type: 'doughnut',
+    caption: 'Profit',
+    config: {
+      general: {
+        bar_chart_type: 'side_by_side',
+        bar_chart_orientation: 'vertical',
+        chart_size: 'standard',
+        show_custom_tooltip: true,
+        show_data_points: false,
+        show_bar_data_points: true,
+        cutout: '50%',
+        circumference: 180,
+        rotation: 0,
+      },
+      x_axis: { labels: ['Week 1', 'Week 2'] },
+      y_axis: {
+        bar_axis: { title: 'Sales', hide_axis: false, min_value: 0, max_value: 100 },
+        bar_secondary_axis: { title: null, hide_axis: true, min_value: -10, max_value: 50 },
+        line_axis: { title: 'Margin', hide_axis: false, min_value: 0, max_value: 20, outline_data_points: true },
+        line_secondary_axis: { title: 'Target', hide_axis: true, min_value: 1, max_value: 10 },
+      },
+    },
+    data: [{ value: 42, colour: '#123456', legend: 'Sales' }],
+    bars: {
+      sales: {
+        data: [{ value: 42, colour: '#123456', tooltip: 'Sales value' }],
+        hidden: false,
+        legend: 'Sales',
+        categoryPercentage: 0.8,
+        barPercentage: 0.9,
+      },
+    },
+    bars_secondary: {
+      units: {
+        data: [{ value: null, colour: '#654321' }],
+        hidden: true,
+        legend: 'Units',
+      },
+    },
+    lines: {
+      margin: {
+        colour: '#123456',
+        data: [1, 2],
+        data_formatted: ['1%', '2%'],
+        legend: 'Margin',
+        line_type: 'solid',
+        tooltip_data: ['one', null],
+        show_data_points: true,
+        data_point_outline_colour: '#ffffff',
+      },
+    },
+    lines_secondary: {
+      target: {
+        colour: '#654321',
+        data: [3],
+        legend: 'Target',
+        line_type: 'dashed',
+      },
+    },
+    target_lines: {
+      target: {
+        hidden: false,
+        target_line_label: 'Target',
+        target_line_value: 12,
+        target_line_axis: 'y',
+        target_line_colour: '#ff0000',
+      },
+    },
+  }
   const validWidget = {
     card_identifier: 'widget_card' as const,
     card_position: 0,
@@ -22,9 +92,13 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
     card_contents: {
       card_header_title: 'Profit summary',
       rich_text: 'Current overview',
-      mixed_chart: { chart_type: 'doughnut' as const, caption: 'Profit' },
+      mixed_chart: validMixedChart,
     },
   }
+  const widgetWithMixedChart = (mixed_chart: unknown) => ({
+    ...validWidget,
+    card_contents: { mixed_chart },
+  })
 
   const malformedPageErrors = [
     ['missing errorTitle', { hasError: true, errorMsg: 'Retry later' }],
@@ -100,8 +174,23 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
     ['non-object card_contents', { ...validWidget, card_contents: 'bad' }],
     ['invalid card header scalar', { ...validWidget, card_contents: { card_header_title: 1 } }],
     ['invalid rich text scalar', { ...validWidget, card_contents: { rich_text: false } }],
-    ['non-object mixed_chart', { ...validWidget, card_contents: { mixed_chart: 'bad' } }],
-    ['invalid mixed_chart scalar', { ...validWidget, card_contents: { mixed_chart: { chart_type: 'bar' } } }],
+    ['non-object mixed_chart', widgetWithMixedChart('bad')],
+    ['invalid mixed_chart scalar', widgetWithMixedChart({ chart_type: 'bar' })],
+    ['mixed chart data not an array', widgetWithMixedChart({ data: 'bad' })],
+    ['malformed doughnut data entry', widgetWithMixedChart({ data: [{ value: '42', colour: '#123456' }] })],
+    ['config not an object', widgetWithMixedChart({ config: 'bad' })],
+    ['config general cutout not a string', widgetWithMixedChart({ config: { general: { cutout: 42 } } })],
+    ['config general enum invalid', widgetWithMixedChart({ config: { general: { chart_size: 'large' } } })],
+    ['x_axis labels invalid', widgetWithMixedChart({ config: { x_axis: { labels: [1] } } })],
+    ['y_axis option invalid', widgetWithMixedChart({ config: { y_axis: { bar_axis: { max_value: '100' } } } })],
+    ['bars record invalid', widgetWithMixedChart({ bars: 'bad' })],
+    ['bar series data invalid', widgetWithMixedChart({ bars: { sales: { data: [{ value: '42', colour: '#123456' }], legend: 'Sales' } } })],
+    ['bars_secondary series invalid', widgetWithMixedChart({ bars_secondary: { units: { data: [], legend: 42 } } })],
+    ['lines record invalid', widgetWithMixedChart({ lines: 'bad' })],
+    ['line series data invalid', widgetWithMixedChart({ lines: { margin: { colour: '#123456', data: ['1'], legend: 'Margin' } } })],
+    ['lines_secondary line type invalid', widgetWithMixedChart({ lines_secondary: { target: { colour: '#123456', data: [], legend: 'Target', line_type: 'dotted' } } })],
+    ['target_lines record invalid', widgetWithMixedChart({ target_lines: 'bad' })],
+    ['target line value invalid', widgetWithMixedChart({ target_lines: { target: { target_line_value: '12' } } })],
   ] as const
   const malformedSummaryResponses = [
     ['null', null],
@@ -148,6 +237,32 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
     vi.spyOn(client, 'get').mockResolvedValue({ data: response } as never)
 
     await expect(getSummaryCards(0, '2026-10-19')).resolves.toEqual(expected)
+  })
+
+  it('preserves unknown mixed-chart fields', async () => {
+    const response = {
+      cards: [],
+      widget_card: {
+        ...validWidget,
+        card_contents: {
+          ...validWidget.card_contents,
+          mixed_chart: {
+            ...validMixedChart,
+            future_chart_option: 'supported',
+            config: {
+              ...validMixedChart.config,
+              general: {
+                ...validMixedChart.config?.general,
+                future_general_option: true,
+              },
+            },
+          },
+        },
+      },
+    }
+    vi.spyOn(client, 'get').mockResolvedValue({ data: response } as never)
+
+    await expect(getSummaryCards(0, '2026-10-19')).resolves.toEqual(response)
   })
 
   it.each(malformedSummaryResponses)('throws for malformed summary response container: %s', async (_label, response) => {

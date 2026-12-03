@@ -5,6 +5,7 @@ import type {
   ISQFCardsResponse,
   ISQFSummaryCardsResponse,
   ISQFSummaryPageError,
+  IQuickFactsMixedChart,
   IQuickFactsTitleWidget,
   IAvailableMetricCards,
   IDataLoadETA,
@@ -51,15 +52,142 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null
 }
 
+function isOptionalField(
+  record: Record<string, unknown>,
+  key: string,
+  validate: (value: unknown) => boolean,
+): boolean {
+  return record[key] === undefined || validate(record[key])
+}
+
+function isStringOrNull(value: unknown): boolean {
+  return value === null || typeof value === 'string'
+}
+
+function isNumberOrNull(value: unknown): boolean {
+  return value === null || (typeof value === 'number' && Number.isFinite(value))
+}
+
+function isRecordOf(
+  value: unknown,
+  validate: (entry: Record<string, unknown>) => boolean,
+): boolean {
+  return isRecord(value) && Object.values(value).every(entry => isRecord(entry) && validate(entry))
+}
+
+function isArrayOf(
+  value: unknown,
+  validate: (entry: unknown) => boolean,
+): boolean {
+  return Array.isArray(value) && value.every(validate)
+}
+
+function isAxisConfig(value: unknown, allowOutlineDataPoints = false): boolean {
+  if (!isRecord(value)) return false
+  return isOptionalField(value, 'title', isStringOrNull) &&
+    isOptionalField(value, 'hide_axis', entry => typeof entry === 'boolean') &&
+    isOptionalField(value, 'min_value', entry => typeof entry === 'number' && Number.isFinite(entry)) &&
+    isOptionalField(value, 'max_value', entry => typeof entry === 'number' && Number.isFinite(entry)) &&
+    (!allowOutlineDataPoints || isOptionalField(value, 'outline_data_points', entry => typeof entry === 'boolean'))
+}
+
+function isMixedChartConfig(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  const general = value.general
+  const xAxis = value.x_axis
+  const yAxis = value.y_axis
+  if (general !== undefined) {
+    if (!isRecord(general)) return false
+    if (
+      !isOptionalField(general, 'bar_chart_type', entry =>
+        entry === 'superimposed' || entry === 'side_by_side' || entry === 'stacked' || entry === 'superimposedStacked') ||
+      !isOptionalField(general, 'bar_chart_orientation', entry => entry === 'vertical' || entry === 'horizontal') ||
+      !isOptionalField(general, 'chart_size', entry => entry === 'standard' || entry === 'small') ||
+      !isOptionalField(general, 'show_custom_tooltip', entry => typeof entry === 'boolean') ||
+      !isOptionalField(general, 'show_data_points', entry => typeof entry === 'boolean') ||
+      !isOptionalField(general, 'show_bar_data_points', entry => typeof entry === 'boolean') ||
+      !isOptionalField(general, 'cutout', entry => typeof entry === 'string') ||
+      !isOptionalField(general, 'circumference', entry => typeof entry === 'number' && Number.isFinite(entry)) ||
+      !isOptionalField(general, 'rotation', entry => typeof entry === 'number' && Number.isFinite(entry))
+    ) return false
+  }
+  if (xAxis !== undefined) {
+    if (!isRecord(xAxis) || !isOptionalField(xAxis, 'labels', entry => isArrayOf(entry, item => typeof item === 'string'))) {
+      return false
+    }
+  }
+  if (yAxis !== undefined) {
+    if (!isRecord(yAxis)) return false
+    if (
+      !isOptionalField(yAxis, 'bar_axis', entry => isAxisConfig(entry)) ||
+      !isOptionalField(yAxis, 'bar_secondary_axis', entry => isAxisConfig(entry)) ||
+      !isOptionalField(yAxis, 'line_axis', entry => isAxisConfig(entry, true)) ||
+      !isOptionalField(yAxis, 'line_secondary_axis', entry => isAxisConfig(entry))
+    ) return false
+  }
+  return true
+}
+
+function isDoughnutDataEntry(value: unknown): boolean {
+  return isRecord(value) &&
+    typeof value.value === 'number' && Number.isFinite(value.value) &&
+    typeof value.colour === 'string' &&
+    isOptionalField(value, 'legend', isStringOrNull)
+}
+
+function isBarDataEntry(value: unknown): boolean {
+  return isRecord(value) &&
+    isNumberOrNull(value.value) &&
+    typeof value.colour === 'string' &&
+    isOptionalField(value, 'tooltip', entry => typeof entry === 'string')
+}
+
+function isBarSeries(value: Record<string, unknown>): boolean {
+  return Array.isArray(value.data) &&
+    value.data.every(isBarDataEntry) &&
+    typeof value.legend === 'string' &&
+    isOptionalField(value, 'hidden', entry => typeof entry === 'boolean') &&
+    isOptionalField(value, 'categoryPercentage', entry => typeof entry === 'number' && Number.isFinite(entry)) &&
+    isOptionalField(value, 'barPercentage', entry => typeof entry === 'number' && Number.isFinite(entry))
+}
+
+function isLineSeries(value: Record<string, unknown>): boolean {
+  return typeof value.colour === 'string' &&
+    isArrayOf(value.data, entry => typeof entry === 'number' && Number.isFinite(entry)) &&
+    typeof value.legend === 'string' &&
+    isOptionalField(value, 'data_formatted', entry => isArrayOf(entry, item => typeof item === 'string')) &&
+    isOptionalField(value, 'line_type', entry => entry === 'dashed' || entry === 'solid') &&
+    isOptionalField(value, 'tooltip_data', entry => isArrayOf(entry, isStringOrNull)) &&
+    isOptionalField(value, 'show_data_points', entry => typeof entry === 'boolean') &&
+    isOptionalField(value, 'data_point_outline_colour', entry => typeof entry === 'string')
+}
+
+function isTargetLine(value: Record<string, unknown>): boolean {
+  return isOptionalField(value, 'hidden', entry => typeof entry === 'boolean') &&
+    isOptionalField(value, 'target_line_label', isStringOrNull) &&
+    isNumberOrNull(value.target_line_value) &&
+    isOptionalField(value, 'target_line_axis', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'target_line_colour', entry => typeof entry === 'string')
+}
+
+function isQuickFactsMixedChart(value: unknown): value is IQuickFactsMixedChart {
+  if (!isRecord(value)) return false
+  return isOptionalField(value, 'chart_type', entry => entry === 'doughnut') &&
+    isOptionalField(value, 'caption', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'config', isMixedChartConfig) &&
+    isOptionalField(value, 'data', entry => isArrayOf(entry, isDoughnutDataEntry)) &&
+    isOptionalField(value, 'bars', entry => isRecordOf(entry, isBarSeries)) &&
+    isOptionalField(value, 'bars_secondary', entry => isRecordOf(entry, isBarSeries)) &&
+    isOptionalField(value, 'lines', entry => isRecordOf(entry, isLineSeries)) &&
+    isOptionalField(value, 'lines_secondary', entry => isRecordOf(entry, isLineSeries)) &&
+    isOptionalField(value, 'target_lines', entry => isRecordOf(entry, isTargetLine))
+}
+
 function isWidgetContents(value: unknown): boolean {
   if (!isRecord(value)) return false
   if (value.card_header_title !== undefined && typeof value.card_header_title !== 'string') return false
   if (value.rich_text !== undefined && typeof value.rich_text !== 'string') return false
-  if (value.mixed_chart !== undefined) {
-    if (!isRecord(value.mixed_chart)) return false
-    if (value.mixed_chart.chart_type !== undefined && value.mixed_chart.chart_type !== 'doughnut') return false
-    if (value.mixed_chart.caption !== undefined && typeof value.mixed_chart.caption !== 'string') return false
-  }
+  if (value.mixed_chart !== undefined && !isQuickFactsMixedChart(value.mixed_chart)) return false
   return true
 }
 
