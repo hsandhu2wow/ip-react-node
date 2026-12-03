@@ -51,6 +51,32 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return prototype === Object.prototype || prototype === null
 }
 
+function isWidgetContents(value: unknown): boolean {
+  if (!isRecord(value)) return false
+  if (value.card_header_title !== undefined && typeof value.card_header_title !== 'string') return false
+  if (value.rich_text !== undefined && typeof value.rich_text !== 'string') return false
+  if (value.mixed_chart !== undefined) {
+    if (!isRecord(value.mixed_chart)) return false
+    if (value.mixed_chart.chart_type !== undefined && value.mixed_chart.chart_type !== 'doughnut') return false
+    if (value.mixed_chart.caption !== undefined && typeof value.mixed_chart.caption !== 'string') return false
+  }
+  return true
+}
+
+function isQuickFactsWidget(value: unknown): value is IQuickFactsTitleWidget {
+  return isRecord(value) &&
+    value.card_identifier === 'widget_card' &&
+    typeof value.card_position === 'number' &&
+    Number.isFinite(value.card_position) &&
+    typeof value.metric_key === 'string' &&
+    (value.hasError === undefined || typeof value.hasError === 'boolean' || typeof value.hasError === 'string') &&
+    (value.card_contents === undefined || isWidgetContents(value.card_contents))
+}
+
+function isOptionalQuickFactsWidget(value: unknown): boolean {
+  return value === null || isQuickFactsWidget(value)
+}
+
 function hasSummaryPageErrorMarker(response: unknown): response is [Record<string, unknown>] {
   if (!Array.isArray(response) || response.length !== 1) return false
   const record = response[0]
@@ -87,7 +113,8 @@ function isCardsWrapper(value: unknown, allowedKeys: readonly string[]): boolean
   return isRecord(value) &&
     hasOnlyKeys(value, allowedKeys) &&
     isMetricCardArray(value.cards) &&
-    (value.sortBy === undefined || typeof value.sortBy === 'string')
+    (value.sortBy === undefined || typeof value.sortBy === 'string') &&
+    (!Object.prototype.hasOwnProperty.call(value, 'widget_card') || isOptionalQuickFactsWidget(value.widget_card))
 }
 
 function isPeriodValue(value: unknown): boolean {
@@ -101,6 +128,9 @@ function isRegularSummaryCardsResponse(response: unknown): response is ISQFCards
     return isCardsWrapper(response, ['cards', 'sortBy', 'widget_card'])
   }
   if (!hasOnlyKeys(response, ['WTD', 'YDAY', 'widget_card'])) return false
+  if (Object.prototype.hasOwnProperty.call(response, 'widget_card') && !isOptionalQuickFactsWidget(response.widget_card)) {
+    return false
+  }
   for (const period of ['WTD', 'YDAY'] as const) {
     if (Object.prototype.hasOwnProperty.call(response, period) && !isPeriodValue(response[period])) return false
   }

@@ -306,13 +306,13 @@ export type ISQFPeriodValue = ISQFMetricCard[] | { cards: ISQFMetricCard[]; sort
 
 /** summaryCards / detailCard response: only periods that have data are present */
 export type ISQFPeriodResponse = Partial<Record<Period, ISQFPeriodValue>> & {
-  widget_card?: IQuickFactsTitleWidget
+  widget_card?: IQuickFactsTitleWidget | null
 }
 
 export type ISQFCardsResponse =
   | ISQFPeriodResponse
   | ISQFMetricCard[]
-  | { cards: ISQFMetricCard[]; sortBy?: string; widget_card?: IQuickFactsTitleWidget }
+  | { cards: ISQFMetricCard[]; sortBy?: string; widget_card?: IQuickFactsTitleWidget | null }
 
 /** Page-level error returned as a single record in a summary response. */
 export interface ISQFSummaryPageError {

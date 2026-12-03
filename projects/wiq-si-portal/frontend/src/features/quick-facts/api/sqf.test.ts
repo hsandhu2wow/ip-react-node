@@ -1,6 +1,6 @@
 import { afterEach, describe, it, expect, vi } from 'vitest'
 import { getTitleWidgetCard, getSummaryCards, isSummaryPageErrorResponse, mapGenericCards } from './sqf'
-import type { ISQFMetricCard } from '../../../shared/types/sqf.types'
+import type { ISQFMetricCard, ISQFSummaryCardsResponse } from '../../../shared/types/sqf.types'
 import client from '../../../shared/api/client'
 
 const card = (cardName: string, extra: object = {}) => ({ cardName, cardType: 'summary', ...extra }) as ISQFMetricCard
@@ -14,6 +14,16 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
     hasError: true as const,
     errorTitle: 'Summary unavailable',
     errorMsg: 'Retry later',
+  }
+  const validWidget = {
+    card_identifier: 'widget_card' as const,
+    card_position: 0,
+    metric_key: 'widget_card',
+    card_contents: {
+      card_header_title: 'Profit summary',
+      rich_text: 'Current overview',
+      mixed_chart: { chart_type: 'doughnut' as const, caption: 'Profit' },
+    },
   }
 
   const malformedPageErrors = [
@@ -56,7 +66,42 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
         sortBy: 'az',
       },
     }],
+    ['cards wrapper with null widget', { cards: [card('sales')], widget_card: null }, {
+      cards: [{
+        ...card('sales'),
+        jsId: 'js-sales-summary-card-0',
+        apiType: 'generic',
+        tableOnly: false,
+      }],
+      widget_card: null,
+    }],
+    ['period response with null widget', { WTD: [card('sales')], widget_card: null }, {
+      WTD: [{
+        ...card('sales'),
+        jsId: 'js-sales-summary-card-0',
+        apiType: 'generic',
+        tableOnly: false,
+      }],
+      widget_card: null,
+    }],
+    ['cards wrapper with valid widget', { cards: [], widget_card: validWidget }, { cards: [], widget_card: validWidget }],
+    ['period response with valid widget', { WTD: [], widget_card: validWidget }, { WTD: [], widget_card: validWidget }],
     ['empty no-data object', {}, {}],
+  ] as const
+  const malformedWidgets = [
+    ['string value', 'not a widget'],
+    ['empty object', {}],
+    ['missing identifier', { card_position: 0, metric_key: 'widget_card' }],
+    ['wrong identifier', { ...validWidget, card_identifier: 'other' }],
+    ['missing position', { card_identifier: 'widget_card', metric_key: 'widget_card' }],
+    ['non-numeric position', { ...validWidget, card_position: '0' }],
+    ['missing metric key', { card_identifier: 'widget_card', card_position: 0 }],
+    ['invalid hasError type', { ...validWidget, hasError: 1 }],
+    ['non-object card_contents', { ...validWidget, card_contents: 'bad' }],
+    ['invalid card header scalar', { ...validWidget, card_contents: { card_header_title: 1 } }],
+    ['invalid rich text scalar', { ...validWidget, card_contents: { rich_text: false } }],
+    ['non-object mixed_chart', { ...validWidget, card_contents: { mixed_chart: 'bad' } }],
+    ['invalid mixed_chart scalar', { ...validWidget, card_contents: { mixed_chart: { chart_type: 'bar' } } }],
   ] as const
   const malformedSummaryResponses = [
     ['null', null],
@@ -113,6 +158,19 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
     )
   })
 
+  it.each(malformedWidgets)('rejects malformed widget in both supported containers: %s', async (_label, widget) => {
+    const mockGet = vi.spyOn(client, 'get')
+    for (const response of [
+      { cards: [], widget_card: widget },
+      { WTD: [], widget_card: widget },
+    ]) {
+      mockGet.mockResolvedValueOnce({ data: response } as never)
+      await expect(getSummaryCards(0, '2026-10-19')).rejects.toThrow(
+        'Invalid SQF summary cards response:',
+      )
+    }
+  })
+
   it('assigns jsId by index among non-error cards and apiType generic', () => {
     const out = mapGenericCards([card('sales'), card('nps', { hasError: true }), card('wastage')]) as ISQFMetricCard[]
     expect(out.map(c => c.jsId)).toEqual(['js-sales-summary-card-0', undefined, 'js-wastage-summary-card-1'])
@@ -155,5 +213,11 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
       WTD: [],
       widget_card: { ...widget, card_identifier: 'metric_card' },
     } as never)).toBeNull()
+  })
+
+  it('treats a null widget as a valid no-widget value', () => {
+    const response: ISQFSummaryCardsResponse = { WTD: [], widget_card: null }
+
+    expect(getTitleWidgetCard(response)).toBeNull()
   })
 })
