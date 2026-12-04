@@ -1,7 +1,7 @@
 // src/components/cards/MetricCard/MetricCardChart.tsx
 import { memo, useEffect, useMemo, useRef } from 'react'
 import { Bar, Pie, Doughnut } from 'react-chartjs-2'
-import type { Chart, Plugin } from 'chart.js'
+import type { Chart, ChartMeta, Plugin } from 'chart.js'
 import {
   Chart as ChartJS,
   CategoryScale, LinearScale, BarElement,
@@ -52,7 +52,12 @@ const gaugeNeedlePlugin: Plugin<'doughnut'> = {
     const centerX = chart.chartArea.left + chart.chartArea.width / 2
     const centerY = chart.chartArea.top + chart.chartArea.height
     const needleLength = chart.chartArea.height * 1.05
-    const angle = -Math.PI / 2 + (Math.PI / 2) * needleData.value
+    // Follow the painted semicircle, not a second timer (also correct on resize or capture).
+    const { data: arcs, total } = chart.getDatasetMeta(0) as ChartMeta<'doughnut', ArcElement>
+    const progress = total && arcs.length
+      ? Math.min(1, (arcs[arcs.length - 1].endAngle - arcs[0].startAngle) / Math.PI)
+      : 1
+    const angle = -Math.PI + progress * (Math.PI / 2) * (1 + needleData.value)
     ctx.save()
     ctx.textAlign = 'center'
     ctx.textBaseline = 'middle'

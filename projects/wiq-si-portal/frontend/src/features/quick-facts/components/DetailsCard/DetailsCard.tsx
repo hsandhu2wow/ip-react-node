@@ -396,6 +396,7 @@ export function DetailsCard({
                     }`}
                   >
                     <MetricCardChart
+                      key={isLegacy && chartData.chartType === 'gauge' ? JSON.stringify(selectedFilters) : undefined}
                       chartData={chartData}
                       height={chartData.chartType === 'bar' || chartData.chartType === 'horizontalBar' ? 156 : 180}
                     />

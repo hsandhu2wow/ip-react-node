@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from 'react'
+import { useState, useEffect, useRef, Fragment } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { ISQFMetricCard, ISQFInfoNumber, IExpandableListItem, BreakdownAxis } from '../../../../shared/types/sqf.types'
 import { useAxisCard } from '../../hooks/useAxisCard'
@@ -157,22 +157,25 @@ export function SummaryCard({ card, isLoading, expandTable, axis, supportEmail }
   const dropdownKeys = card?.dropdowns?.map(d => d.key).join(',') ?? ''
 
   useEffect(() => {
-    if (!card) return
-    if (card.cards) setSelectedFilters(buildInitialFilters(card))
-    // Angular: UTIL.browser.mobile() && card.autoExpandForMobile
-    setExpanded(/Mobi/i.test(window.navigator.userAgent) && Boolean(card.autoExpandForMobile))
+    if (card?.cards) setSelectedFilters(buildInitialFilters(card))
   }, [card?.cardName, filterConfigKey, dropdownKeys])
+
+  const locationCode = filter?.selectedNode?.code
+  useEffect(() => {
+    setExpanded(/Mobi/i.test(window.navigator.userAgent) && Boolean(card?.autoExpandForMobile))
+  }, [card?.cardName, card?.autoExpandForMobile, filterConfigKey, dropdownKeys, locationCode, filter?.selectedNode?.apiDepth])
 
   // Angular onBreakdownAxisChanged: every header breakdown selection expands the table
   const breakdownAxisChangeCount = filter?.breakdownAxisChangeCount ?? 0
-  const locationCode = filter?.selectedNode?.code
+  const lastAxisChange = useRef(breakdownAxisChangeCount)
   const axisResolved = !!card?.cards && !isLegacyBreakdownCard(card) && !!axisCard
   useEffect(() => {
-    if (breakdownAxisChangeCount === 0) return
+    // Angular subscribes to a Subject: a newly mounted card sees only future clicks.
+    if (lastAxisChange.current === breakdownAxisChangeCount) return
+    lastAxisChange.current = breakdownAxisChangeCount
     setExpanded(true)
     if (axisResolved) sendQFDataToAnalytics('breakdownAxisChangeSummaryCard', card?.cardName, locationCode)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [breakdownAxisChangeCount])
+  }, [breakdownAxisChangeCount, axisResolved, card?.cardName, locationCode])
 
   if (isLoading) return <MetricCardSkeleton />
   if (!card || card.hidden) return null
@@ -423,7 +426,10 @@ export function SummaryCard({ card, isLoading, expandTable, axis, supportEmail }
                         : styles.chartAreaPie,
                     ].join(' ')}
                   >
-                    <MetricCardChart chartData={chartData} />
+                    <MetricCardChart
+                      key={isLegacy && chartData.chartType === 'gauge' ? JSON.stringify(selectedFilters) : undefined}
+                      chartData={chartData}
+                    />
                   </div>
                 )}
                 {richText && (
