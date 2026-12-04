@@ -69,6 +69,7 @@
 .group {
   display: flex;
   flex-direction: column;
+  gap: inherit;
 }
 
 .groupLabel {

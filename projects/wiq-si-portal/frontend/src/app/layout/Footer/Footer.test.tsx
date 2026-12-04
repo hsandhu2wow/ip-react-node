@@ -37,9 +37,31 @@ describe('Footer', () => {
     expect(btt.style.visibility).toBe('visible')
   })
 
-  it('hides back-to-top on weekly routes', () => {
-    renderAt('/quick-facts/weekly')
-    expect(screen.getByText('Back to top').parentElement).toHaveAttribute('hidden')
+  it.each([
+    ['/quick-facts/weekly', true],
+    ['/quick-facts/myplan', true],
+    ['/quick-facts/myplan/?code=fixture', true],
+    ['/quick-facts/summary?return=myplan', false],
+    ['/quick-facts/details/myplan', false],
+  ] as const)('sets back-to-top suppression for %s', (path, suppressed) => {
+    renderAt(path)
+    const button = screen.getByText('Back to top').parentElement!
+    scrollTo(300)
+    scrollTo(200)
+    if (suppressed) expect(button).toHaveAttribute('hidden')
+    else expect(button).toBeVisible()
+  })
+
+  it('reveals the My Plan footer on scroll up without revealing Back to top', () => {
+    renderAt('/quick-facts/myplan')
+    const footer = screen.getByRole('contentinfo')
+    const button = screen.getByText('Back to top').parentElement!
+    scrollTo(300)
+    expect(footer).toHaveStyle({ visibility: 'hidden' })
+    expect(button).not.toBeVisible()
+    scrollTo(200)
+    expect(footer).toHaveStyle({ visibility: 'visible' })
+    expect(button).not.toBeVisible()
   })
 
   it('shows back-to-top at the bottom, responds to resizing and scrolls smoothly on click', () => {
