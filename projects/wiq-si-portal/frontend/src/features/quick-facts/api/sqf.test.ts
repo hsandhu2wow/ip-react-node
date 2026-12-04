@@ -339,6 +339,35 @@ describe('mapGenericCards (SqfMetricCardService.mapData)', () => {
     ])
   })
 
+  it('accepts breakdown sub-cards that omit cardName and cardType, as the API sends them', async () => {
+    const subCard = {
+      keys: { key1: 'department' },
+      cardHeader: '#123456',
+      infoNumbers: [{ displayValue: '42', text: 'Sales', val: 42 }],
+      tableData: { type: 'basic', headers: ['Department'], data: [{ column0: { displayValue: 'Fresh' } }] },
+    }
+    const response = { WTD: [card('sales', {
+      filterKeys: { key1: 'tableBreakdown' },
+      dropdowns: [{ key: 'tableBreakdown', data: [{ key: 'department', text: 'Departments' }] }],
+      cards: [subCard],
+    })] }
+    vi.spyOn(client, 'get').mockResolvedValue({ data: response } as never)
+
+    await expect(getSummaryCards(0, '2026-10-19')).resolves.toMatchObject({
+      WTD: [{ cardName: 'sales', cards: [subCard] }],
+    })
+  })
+
+  it('rejects a breakdown sub-card whose optional identity has the wrong type', async () => {
+    const response = [card('sales', {
+      filterKeys: { key1: 'tableBreakdown' },
+      cards: [{ keys: { key1: 'department' }, cardName: 42 }],
+    })]
+    vi.spyOn(client, 'get').mockResolvedValue({ data: response } as never)
+
+    await expect(getSummaryCards(0, '2026-10-19')).rejects.toThrow('Invalid SQF summary cards response')
+  })
+
   it('accepts gauges with three gradient colors', async () => {
     const response = [card('sales', {
       chartData: {

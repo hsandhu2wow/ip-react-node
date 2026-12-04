@@ -346,11 +346,8 @@ export function isSummaryPageErrorResponse(response: unknown): response is [ISQF
   return hasSummaryPageErrorMarker(response) && isSummaryPageErrorRecord(response[0])
 }
 
-function isMetricCard(value: unknown): value is ISQFMetricCard {
-  return isRecord(value) &&
-    typeof value.cardName === 'string' &&
-    CARD_TYPES.has(value.cardType as ISQFMetricCard['cardType']) &&
-    isOptionalField(value, 'cardTitle', entry => typeof entry === 'string') &&
+function hasValidCardContent(value: Record<string, unknown>): boolean {
+  return isOptionalField(value, 'cardTitle', entry => typeof entry === 'string') &&
     isOptionalField(value, 'cardHeader', entry => typeof entry === 'string') &&
     isOptionalField(value, 'reportingPeriod', entry => typeof entry === 'string') &&
     isOptionalField(value, 'location', entry => typeof entry === 'string') &&
@@ -360,7 +357,7 @@ function isMetricCard(value: unknown): value is ISQFMetricCard {
     isOptionalField(value, 'tableData', isTableData) &&
     isOptionalField(value, 'tabs', entry => isArrayOf(entry, isTab)) &&
     isOptionalField(value, 'dropdowns', entry => isArrayOf(entry, isDropdown)) &&
-    isOptionalField(value, 'cards', entry => isArrayOf(entry, isMetricCard)) &&
+    isOptionalField(value, 'cards', entry => isArrayOf(entry, isSubCard)) &&
     isOptionalField(value, 'filterKeys', entry => isRecord(entry) && Object.values(entry).every(key => typeof key === 'string')) &&
     isOptionalField(value, 'keys', entry => isRecord(entry) && Object.values(entry).every(key => typeof key === 'string')) &&
     isOptionalField(value, 'expandable_list', entry => isArrayOf(entry, isExpandableItem)) &&
@@ -371,6 +368,21 @@ function isMetricCard(value: unknown): value is ISQFMetricCard {
     isOptionalField(value, 'updatedTime', entry => typeof entry === 'string') &&
     isOptionalField(value, 'dataInfo', entry =>
       isRecord(entry) && typeof entry.title === 'string' && typeof entry.body === 'string')
+}
+
+function isMetricCard(value: unknown): value is ISQFMetricCard {
+  return isRecord(value) &&
+    typeof value.cardName === 'string' &&
+    CARD_TYPES.has(value.cardType as ISQFMetricCard['cardType']) &&
+    hasValidCardContent(value)
+}
+
+// Breakdown sub-cards in card.cards[] are selected by `keys` and inherit identity from the parent card.
+function isSubCard(value: unknown): boolean {
+  return isRecord(value) &&
+    isOptionalField(value, 'cardName', entry => typeof entry === 'string') &&
+    isOptionalField(value, 'cardType', entry => CARD_TYPES.has(entry as ISQFMetricCard['cardType'])) &&
+    hasValidCardContent(value)
 }
 
 function isMetricCardArray(value: unknown): value is ISQFMetricCard[] {
