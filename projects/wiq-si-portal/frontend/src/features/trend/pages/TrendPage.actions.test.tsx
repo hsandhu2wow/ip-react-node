@@ -325,11 +325,14 @@ describe('Weekly/My Plan analytics', () => {
     });
     rerender(<StrictMode><TestPage /></StrictMode>);
     expect(events()).toHaveLength(1);
+    choose('Select tab', 'Monthly Overview');
+    await waitFor(() => expect(events()).toHaveLength(2));
     vi.mocked(useTrendData).mockReturnValue({ data: { ...data }, isLoading: false, isError: false } as ReturnType<typeof useTrendData>);
     rerender(<StrictMode><TestPage /></StrictMode>);
-    await waitFor(() => expect(events()).toHaveLength(2));
-    rerender(<StrictMode><TestPage metric="myPlan" /></StrictMode>);
     await waitFor(() => expect(events()).toHaveLength(3));
+    expect(events().at(-1)?.quickFactCardType).toBe('Monthly Overview');
+    rerender(<StrictMode><TestPage metric="myPlan" /></StrictMode>);
+    await waitFor(() => expect(events()).toHaveLength(4));
     expect(events().at(-1)).toMatchObject({
       quickFactEventType: 'myPlanTabChanged', quickFactCardType: 'Weekly Overview', selectedLocation: 'fixture-national',
     });

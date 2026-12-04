@@ -143,10 +143,12 @@ describe('DetailsPage', () => {
     expect(screen.getByText('Summary destination')).toBeInTheDocument()
   })
 
-  it('shows nine placeholders while details load', () => {
+  it('shows one centered loading card while details load', () => {
     vi.mocked(useDetailsCard).mockReturnValue({ isLoading: true } as ReturnType<typeof useDetailsCard>)
     show()
-    expect(screen.getAllByTestId('metric-card-skeleton')).toHaveLength(9)
+    expect(screen.getAllByRole('progressbar', { name: /loading metric details/i })).toHaveLength(1)
+    expect(screen.getAllByTestId('details-card-loading')).toHaveLength(1)
+    expect(screen.queryByTestId('metric-card-skeleton')).not.toBeInTheDocument()
   })
 
   it('shows an explicit details query error', () => {

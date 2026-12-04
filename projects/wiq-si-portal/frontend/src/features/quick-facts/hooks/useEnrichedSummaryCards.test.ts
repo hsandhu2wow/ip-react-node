@@ -58,6 +58,7 @@ describe('useEnrichedSummaryCards', () => {
       apiDepth: 2,
     })
     expect(result.data?.[0].isDetailsPageAvailable).toBe(true)
+    expect(result.pageError).toBeUndefined()
   })
 
   it('sets isDetailsPageAvailable=false when details=false', () => {
@@ -81,6 +82,29 @@ describe('useEnrichedSummaryCards', () => {
   it('returns empty array when cards are undefined', () => {
     const result = setup({ cards: undefined as any })
     expect(result.data).toEqual([])
+  })
+
+  it('separates a structured summary page error from metric cards', () => {
+    const result = setup({
+      cards: [{ hasError: true, errorTitle: 'Summary unavailable', errorMsg: 'Retry later' }],
+    })
+
+    expect(result.data).toEqual([])
+    expect(result.isError).toBe(false)
+    expect(result.pageError).toMatchObject({
+      hasError: true,
+      errorTitle: 'Summary unavailable',
+      errorMsg: 'Retry later',
+    })
+  })
+
+  it('does not classify a non-boolean hasError value as a summary page error', () => {
+    const result = setup({
+      cards: [{ cardName: 'sales', cardType: 'summary', hasError: 'true' }],
+    })
+
+    expect(result.pageError).toBeUndefined()
+    expect(result.data).toHaveLength(1)
   })
 
   it('isLoading=true while either query is pending', () => {

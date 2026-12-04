@@ -19,8 +19,9 @@ function initialContents(card: WfCardData | undefined, date: string, hierarchy: 
     : undefined);
 }
 
-export function createTrendSelection(page: WfPageData | undefined, isMobile = false): TrendSelection {
-  const card = isMobile ? page?.cards.find(item => item.hasMobileView) : page?.cards[0];
+export function createTrendSelection(page: WfPageData | undefined, isMobile = false, previousView?: string): TrendSelection {
+  const card = isMobile ? page?.cards.find(item => item.hasMobileView)
+    : page?.cards.find(item => item.key === previousView) ?? page?.cards[0];
   const hierarchy = page?.hierarchyDropdown?.filterDropdown[0]?.filterKey || '';
   const date = card?.dateFilterValues?.[0] || '';
   return {

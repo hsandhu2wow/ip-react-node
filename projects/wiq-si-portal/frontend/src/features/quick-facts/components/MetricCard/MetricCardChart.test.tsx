@@ -2,8 +2,10 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { useImperativeHandle, type Ref } from 'react'
 import { MemoryRouter } from 'react-router-dom'
 import { act, fireEvent, render, renderHook, screen } from '@testing-library/react'
-import type { ISQFChartData } from '../../../../shared/types/sqf.types'
+import type { ISQFChartData, ISQFMetricCard } from '../../../../shared/types/sqf.types'
 import { FilterProvider, useFilter } from '../../../../shared/context/FilterContext'
+import { SummaryCard } from '../SummaryCard/SummaryCard'
+import { DetailsCard } from '../DetailsCard/DetailsCard'
 import { MetricCardChart } from './MetricCardChart'
 import { MetricCardTabs } from './MetricCardTabs'
 
@@ -53,6 +55,7 @@ interface GaugeCanvas {
     fill: () => void
   }
   chartArea: { left: number; top: number; width: number; height: number }
+  getDatasetMeta: (index: number) => { data: { startAngle: number; endAngle: number }[]; total: number }
   data: CircularProps['data']
 }
 
@@ -95,6 +98,8 @@ const charts = vi.hoisted(() => ({
     update: vi.fn<() => void>(),
   },
 }))
+
+vi.mock('../../../../shared/utils/analytics', () => ({ sendQFDataToAnalytics: vi.fn() }))
 
 vi.mock('react-chartjs-2', () => ({
   Bar: (props: ChartProps & { ref?: Ref<typeof charts.instance> }) => {
@@ -299,6 +304,32 @@ describe('MetricCardChart', () => {
     expect(charts.instance.reset).not.toHaveBeenCalled()
   })
 
+  it.each([['summary', SummaryCard], ['details', DetailsCard]] as const)(
+    'starts a fresh gauge sweep only on a changed %s card-local period, even for identical data', (cardType, Card) => {
+      const chartData = fixture({ chartType: 'gauge', datasets: { Bar_1: { data: [{ value: 1, color: '#ccc' }] } } })
+      const card: ISQFMetricCard = {
+        cardType, cardName: 'competition_mango_sales',
+        filterKeys: { key1: 'tableBreakdown' },
+        dropdowns: [{ key: 'tableBreakdown', data: [{ key: 'ETD', text: 'Event-to-date' }, { key: 'WTD', text: 'Week-to-date' }] }],
+        cards: ['ETD', 'WTD'].map(period => ({ cardType, cardName: 'mango', keys: { key1: period }, chartData })),
+      }
+      const show = (props: ISQFMetricCard) => <MemoryRouter><Card card={props} axis="department" /></MemoryRouter>
+      const { rerender } = render(show(card))
+      const gauge = () => screen.getByLabelText('Doughnut chart')
+      let previous = gauge()
+      for (const period of ['Week-to-date', 'Event-to-date']) {
+        const button = screen.getByRole('button', { name: period })
+        fireEvent.click(button)
+        expect(button).toHaveAttribute('aria-pressed', 'true')
+        expect(gauge()).not.toBe(previous)
+        previous = gauge()
+        fireEvent.click(button)
+        rerender(show({ ...card, updatedTime: '2026-10-19T12:00:00Z' }))
+        expect(gauge()).toBe(previous)
+      }
+    },
+  )
+
   it('renders nothing when no plottable datasets remain', () => {
     const { container } = render(<MetricCardChart chartData={fixture({
       datasets: { empty: {}, needle: { needleData: { value: 5, color: '#000', dataLabel: '' } } },
@@ -378,7 +409,12 @@ describe('MetricCardChart', () => {
     }
     const draw = props.plugins?.[0].afterDatasetsDraw
     if (!draw) throw new Error('Missing gauge needle plugin')
-    draw({ ctx, data: props.data, chartArea: { left: 10, top: 5, width: 200, height: 100 } })
+    const arc = { startAngle: Math.PI, endAngle: 2 * Math.PI }
+    const frame = {
+      ctx, data: props.data, chartArea: { left: 10, top: 5, width: 200, height: 100 },
+      getDatasetMeta: () => ({ data: [arc], total: 30 }),
+    }
+    draw(frame)
     expect(ctx.translate).toHaveBeenCalledWith(110, 105)
     expect(ctx.rotate).toHaveBeenCalledWith(0)
     expect(ctx.lineTo).toHaveBeenCalledWith(105, 0)
@@ -386,8 +422,13 @@ describe('MetricCardChart', () => {
     expect(ctx.fillText.mock.calls).toEqual(typeof dataLabel === 'string'
       ? [[dataLabel, 110, 125]]
       : [[dataLabel[0], 110, 125], [dataLabel[1], 110, 140], [dataLabel[2], 110, 145]])
+    for (const progress of [0, 0.5]) {
+      arc.endAngle = (1 + progress) * Math.PI
+      draw(frame)
+      expect(ctx.rotate).toHaveBeenLastCalledWith((progress - 1) * Math.PI)
+    }
     ctx.save.mockClear()
-    draw({ ctx, data: { labels: [], datasets: [] }, chartArea: { left: 0, top: 0, width: 0, height: 0 } })
+    draw({ ...frame, data: { labels: [], datasets: [] } })
     expect(ctx.save).not.toHaveBeenCalled()
   })
 })

@@ -1,12 +1,12 @@
 import type { BreakdownAxis, ISQFMetricCard } from '../../../shared/types/sqf.types'
 
-// The backend's raw key for the childLevel axis is 'hierarchy'; the department
-// axis can surface as either 'department' or 'proposition'.
+// The backend's raw key for the childLevel axis is 'hierarchy'; department
+// axes can surface under multiple source-specific keys.
 const AXIS_KEYS: Record<BreakdownAxis, string[]> = {
   childLevel: ['hierarchy'],
-  department: ['department', 'proposition'],
+  department: ['department', 'proposition', 'labour_department'],
 }
-const ALL_AXIS_KEYS = ['hierarchy', 'department', 'proposition']
+const ALL_AXIS_KEYS = ['hierarchy', 'department', 'proposition', 'labour_department']
 
 /**
  * Resolves the card.cards[] entry for the global breakdown axis. Dimensions
@@ -23,7 +23,7 @@ export function resolveChildCardForAxis(
   for (const [colKey, dropdownKey] of Object.entries(card.filterKeys)) {
     const dropdown = card.dropdowns.find(d => d.key === dropdownKey)
     if (!dropdown || !dropdown.data?.length) return null
-    const wanted = dropdown.data.find(o => AXIS_KEYS[axis].includes(o.key))
+    const wanted = dropdown.data.find(o => AXIS_KEYS[axis].includes(o.key.toLowerCase()))
     if (wanted) {
       axisFound = true
       filters[colKey] = wanted.key
@@ -45,6 +45,6 @@ export function isLegacyBreakdownCard(card: ISQFMetricCard): boolean {
   if (!card?.filterKeys || !card.dropdowns || !card.cards) return false
   return Object.values(card.filterKeys).every(dropdownKey => {
     const dropdown = card.dropdowns!.find(d => d.key === dropdownKey)
-    return !dropdown?.data?.some(o => ALL_AXIS_KEYS.includes(o.key))
+    return !dropdown?.data?.some(o => ALL_AXIS_KEYS.includes(o.key.toLowerCase()))
   })
 }

@@ -1,4 +1,4 @@
-import { useState, useEffect, Fragment } from 'react'
+import { useState, useEffect, useRef, Fragment } from 'react'
 import { Link, useLocation } from 'react-router-dom'
 import type { ISQFMetricCard, ISQFInfoNumber, IExpandableListItem, BreakdownAxis } from '../../../../shared/types/sqf.types'
 import { useAxisCard } from '../../hooks/useAxisCard'
@@ -52,8 +52,27 @@ function getFilteredSubCard(
   )
 }
 
+function getSvgAspectRatio(svgSource: string): string | undefined {
+  const document = new DOMParser().parseFromString(svgSource, 'image/svg+xml')
+  const svg = document.documentElement
+  if (svg.localName !== 'svg') return undefined
+
+  const viewBox = svg.getAttribute('viewBox')?.trim().split(/[\s,]+/).map(Number)
+  if (
+    !viewBox ||
+    viewBox.length !== 4 ||
+    !viewBox.every(Number.isFinite) ||
+    viewBox[2] <= 0 ||
+    viewBox[3] <= 0
+  ) {
+    return undefined
+  }
+
+  return `${viewBox[2]} / ${viewBox[3]}`
+}
+
 function ExpandableItem({ item, isLast }: { item: IExpandableListItem; isLast: boolean }) {
-  const [open, setOpen] = useState(item.isExpanded ?? false)
+  const [open, setOpen] = useState(false)
   const toggle = () => setOpen(o => !o)
   return (
     <div className={`${styles.expandableItem} ${isLast ? styles.expandableItemLast : ''}`}>
@@ -138,22 +157,25 @@ export function SummaryCard({ card, isLoading, expandTable, axis, supportEmail }
   const dropdownKeys = card?.dropdowns?.map(d => d.key).join(',') ?? ''
 
   useEffect(() => {
-    if (!card) return
-    if (card.cards) setSelectedFilters(buildInitialFilters(card))
-    // Angular: UTIL.browser.mobile() && card.autoExpandForMobile
-    setExpanded(/Mobi/i.test(window.navigator.userAgent) && Boolean(card.autoExpandForMobile))
+    if (card?.cards) setSelectedFilters(buildInitialFilters(card))
   }, [card?.cardName, filterConfigKey, dropdownKeys])
+
+  const locationCode = filter?.selectedNode?.code
+  useEffect(() => {
+    setExpanded(/Mobi/i.test(window.navigator.userAgent) && Boolean(card?.autoExpandForMobile))
+  }, [card?.cardName, card?.autoExpandForMobile, filterConfigKey, dropdownKeys, locationCode, filter?.selectedNode?.apiDepth])
 
   // Angular onBreakdownAxisChanged: every header breakdown selection expands the table
   const breakdownAxisChangeCount = filter?.breakdownAxisChangeCount ?? 0
-  const locationCode = filter?.selectedNode?.code
+  const lastAxisChange = useRef(breakdownAxisChangeCount)
   const axisResolved = !!card?.cards && !isLegacyBreakdownCard(card) && !!axisCard
   useEffect(() => {
-    if (breakdownAxisChangeCount === 0) return
+    // Angular subscribes to a Subject: a newly mounted card sees only future clicks.
+    if (lastAxisChange.current === breakdownAxisChangeCount) return
+    lastAxisChange.current = breakdownAxisChangeCount
     setExpanded(true)
     if (axisResolved) sendQFDataToAnalytics('breakdownAxisChangeSummaryCard', card?.cardName, locationCode)
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [breakdownAxisChangeCount])
+  }, [breakdownAxisChangeCount, axisResolved, card?.cardName, locationCode])
 
   if (isLoading) return <MetricCardSkeleton />
   if (!card || card.hidden) return null
@@ -173,6 +195,15 @@ export function SummaryCard({ card, isLoading, expandTable, axis, supportEmail }
     ? REPORTING_PERIODS[reportingPeriodKey] ?? reportingPeriodKey
     : undefined
   const showRecognize = shouldShowRecognize(cardHeader)
+  const headerIconSrc = card.cardHeaderIcon
+    ? `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(card.cardHeaderIcon)}`
+    : undefined
+  const headerIconAspectRatio = card.cardHeaderIcon
+    ? getSvgAspectRatio(card.cardHeaderIcon)
+    : undefined
+  const quotedTitleSuffix = headerIconSrc
+    ? /^(.*)\s('[^']+')$/.exec(card.cardTitle ?? '')
+    : null
   const cutOffPast = isCutOffTimePast(card.error)
   const isLegacy = !!card.cards && isLegacyBreakdownCard(card)
   // Mirrors Angular SqfSummaryCardComponent.breakdownLabel
@@ -256,11 +287,23 @@ export function SummaryCard({ card, isLoading, expandTable, axis, supportEmail }
     <>
       <div className={[styles.card, card.cssClass].filter(Boolean).join(' ')} id={card.jsId} data-expanded={expanded || expandTable}>
         <div
-          className={`${styles.header} ${subHeading ? styles.headerWithSubHeading : ''}`}
+          className={[
+            styles.header,
+            subHeading ? styles.headerWithSubHeading : '',
+            headerIconSrc ? styles.headerWithLogo : '',
+            headerIconSrc && !showRecognize ? styles.headerLogoOnly : '',
+          ].filter(Boolean).join(' ')}
           style={{ borderTopColor: borderColor }}
         >
           <div className={styles.headerLeft}>
-            <div className={styles.cardTitle}>{card.cardTitle}</div>
+            <div className={styles.cardTitle}>
+              {quotedTitleSuffix ? (
+                <>
+                  {quotedTitleSuffix[1]}{' '}
+                  <span className={styles.titleSuffix}>{quotedTitleSuffix[2]}</span>
+                </>
+              ) : card.cardTitle}
+            </div>
             <div className={styles.subTitle}>
               {location && (
                 <span className={styles.subTitleItem}>
@@ -309,6 +352,14 @@ export function SummaryCard({ card, isLoading, expandTable, axis, supportEmail }
               ))}
             </div>
           </div>
+          {headerIconSrc && (
+            <img
+              className={styles.headerLogo}
+              src={headerIconSrc}
+              style={{ aspectRatio: headerIconAspectRatio }}
+              alt="Card logo"
+            />
+          )}
           {showRecognize && (
             <div className={styles.headerRight}>
               <button
@@ -375,7 +426,10 @@ export function SummaryCard({ card, isLoading, expandTable, axis, supportEmail }
                         : styles.chartAreaPie,
                     ].join(' ')}
                   >
-                    <MetricCardChart chartData={chartData} />
+                    <MetricCardChart
+                      key={isLegacy && chartData.chartType === 'gauge' ? JSON.stringify(selectedFilters) : undefined}
+                      chartData={chartData}
+                    />
                   </div>
                 )}
                 {richText && (

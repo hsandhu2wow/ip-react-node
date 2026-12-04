@@ -84,6 +84,9 @@ Angular layout matching.
 Both routes use one renderer with metric-specific endpoints. Page data supplies
 cards/views, dates, hierarchy, HTML and settings; do not hardcode a global list
 of measures or assume all BUs have identical configurations.
+The optional Graph and Map routes present in newer Angular master are explicitly
+deferred from the current migration scope; see the
+[scope decision](migration-strategy.md#current-scope-exception).
 
 ### Selection contracts
 

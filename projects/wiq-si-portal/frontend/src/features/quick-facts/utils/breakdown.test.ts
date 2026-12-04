@@ -28,6 +28,18 @@ describe('resolveChildCardForAxis', () => {
     }
     expect(resolveChildCardForAxis(card, 'department')?.cardName).toBe('p')
   })
+  it.each([
+    ['DEPARTMENT', 'DEPARTMENT'],
+    ['Proposition', 'Proposition'],
+    ['LABOUR_DEPARTMENT', 'LABOUR_DEPARTMENT'],
+  ])('resolves %s as a department axis', (key, childKey) => {
+    const card: ISQFMetricCard = {
+      ...axisCard,
+      dropdowns: [{ key: 'view', data: [{ key, text: key }] }],
+      cards: [sub('department-child', { view: childKey })],
+    }
+    expect(resolveChildCardForAxis(card, 'department')?.cardName).toBe('department-child')
+  })
   it('defaults non-axis dimensions to their first option', () => {
     const card: ISQFMetricCard = {
       cardName: 'x',
@@ -57,6 +69,16 @@ describe('isLegacyBreakdownCard', () => {
   it('is false for axis cards', () => {
     expect(isLegacyBreakdownCard(axisCard)).toBe(false)
   })
+  it.each(['DEPARTMENT', 'Proposition', 'LABOUR_DEPARTMENT'])(
+    'is false for a case-insensitive %s axis option',
+    key => {
+      const card: ISQFMetricCard = {
+        ...axisCard,
+        dropdowns: [{ key: 'view', data: [{ key, text: key }] }],
+      }
+      expect(isLegacyBreakdownCard(card)).toBe(false)
+    }
+  )
   it('is true when no dropdown offers an axis option', () => {
     const card: ISQFMetricCard = {
       ...axisCard,

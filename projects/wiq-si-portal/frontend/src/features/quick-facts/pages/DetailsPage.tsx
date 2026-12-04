@@ -62,8 +62,6 @@ function sortCards<T extends ISQFMetricCard | ISeasonalCard>(cards: T[], sortTyp
   }
 }
 
-const SKELETON_COUNT = 9
-
 // [type, menu label, button label once active] — mirrors Angular's menu items and SortTypes enum
 const SORT_OPTIONS: [SortType, string, string][] = [
   ['az', 'A - Z', 'A - Z'],
@@ -279,11 +277,11 @@ export function DetailsPage() {
 
           <div className={styles.cardList}>
             {isLoading
-              ? Array.from({ length: seasonal ? 1 : SKELETON_COUNT }).map((_, i) => (
-                  <div key={i} className={styles.cardSlot}>
-                    {seasonal ? <SeasonalDetailsCard card={null} last /> : <DetailsCard isLoading />}
-                  </div>
-                ))
+              ? (
+                <div className={styles.cardSlot}>
+                  {seasonal ? <SeasonalDetailsCard card={null} last /> : <DetailsCard isLoading />}
+                </div>
+              )
               : cards.map((card, i) => (
                   <div key={card.jsId ?? `${card.cardName}-${card.childCode ?? card.cardCode ?? card.cardTitle ?? i}`} className={styles.cardSlot}>
                     {'type' in card ? <SeasonalDetailsCard card={card} selectedNode={selectedNode} detailsLastLevel={detailsLastLevel} onDrillDown={handleDrillDown} supportEmail={supportEmail} last={i === cards.length - 1} /> : <DetailsCard

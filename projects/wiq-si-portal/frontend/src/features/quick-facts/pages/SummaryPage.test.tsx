@@ -67,28 +67,54 @@ describe('SummaryPage', () => {
     expect(panelContainer).not.toContainElement(screen.getByRole('heading', { level: 1 }))
   })
 
-  it('shows six placeholders until the hierarchy is ready', () => {
+  it('shows one labelled loading indicator until the hierarchy is ready', () => {
     vi.mocked(useFilter).mockReturnValue({
       ...useFilter(), isLoaded: false, selectedNode: null,
     })
     show()
-    expect(screen.getAllByTestId('metric-card-skeleton')).toHaveLength(6)
+    expect(screen.getByRole('progressbar', { name: /loading summary/i })).toBeInTheDocument()
+    expect(screen.queryByTestId('metric-card-skeleton')).not.toBeInTheDocument()
   })
 
   it('orders cards by configured sequence only, like Angular getCardSequence', () => {
     vi.mocked(useEnrichedSummaryCards).mockReturnValue({
-      data: [card('Unconfigured'), card('Zero'), card('TieB'), card('TieA'), card('Explicit', 1), { ...card('Hidden', 0), hidden: true }],
-      cardStatus: { TieA: { sequence: 5 }, TieB: { sequence: 5 }, Explicit: { sequence: 10 }, Zero: { sequence: 0 } },
+      data: [card('NoApiSequence'), card('Zero'), card('TieB'), card('TieA'), card('Explicit', 1), { ...card('Hidden', 0), hidden: true }],
+      cardStatus: {
+        NoApiSequence: { summary: 1, sequence: 100 },
+        TieA: { summary: 1, sequence: 5 },
+        TieB: { summary: 1, sequence: 5 },
+        Explicit: { summary: 1, sequence: 10 },
+        Zero: { summary: 1, sequence: 0 },
+        Hidden: { summary: 1, sequence: 0 },
+      },
       isLoading: false, isError: false,
     })
     const { container } = show()
     expect(screen.getByRole('heading', { name: /Daily.*powered by Quick Facts/ })).toBeInTheDocument()
     const slots = [...container.querySelectorAll('.metric-card-slot')]
-    // API seq is ignored; 0 or missing sequence → 100; ties keep config-key order, unconfigured cards last
+    // API seq is ignored; zero/missing config sequence → 100; ties keep config-key order.
     expect(slots.map(slot => slot.querySelector('[class*="cardTitle"]')?.textContent)).toEqual([
-      'TieA', 'TieB', 'Explicit', 'Zero', 'Unconfigured',
+      'TieA', 'TieB', 'Explicit', 'NoApiSequence', 'Zero',
     ])
     expect(screen.queryByText('Hidden')).not.toBeInTheDocument()
+  })
+
+  it('renders only non-hidden generic cards configured as summary-available', () => {
+    vi.mocked(useEnrichedSummaryCards).mockReturnValue({
+      data: [card('Configured'), card('Unavailable'), card('Unconfigured')],
+      cardStatus: {
+        Configured: { summary: 1, sequence: 1 },
+        Unavailable: { summary: 0, sequence: 2 },
+      },
+      isLoading: false,
+      isError: false,
+    })
+
+    show()
+
+    expect(screen.getByText('Configured')).toBeInTheDocument()
+    expect(screen.queryByText('Unavailable')).not.toBeInTheDocument()
+    expect(screen.queryByText('Unconfigured')).not.toBeInTheDocument()
   })
 
   it('shows a query error rather than silently displaying an empty success', () => {
@@ -97,6 +123,31 @@ describe('SummaryPage', () => {
     })
     show()
     expect(screen.getByText('Failed to load metrics. Please try again.')).toBeInTheDocument()
+  })
+
+  it('renders a structured summary error instead of metric cards', () => {
+    vi.mocked(useEnrichedSummaryCards).mockReturnValue({
+      data: [card('Metric that must not render')],
+      cardStatus: { 'Metric that must not render': { summary: 1, sequence: 1 } },
+      isLoading: false,
+      isError: false,
+      pageError: {
+        hasError: true,
+        errorTitle: 'Summary unavailable',
+        errorMsg: 'Retry later',
+        subErrorMsg: 'The service is being checked.',
+        email: 'support@example.com',
+      },
+    })
+
+    show()
+
+    expect(screen.getByRole('heading', { name: 'Summary unavailable' })).toBeInTheDocument()
+    expect(screen.getByText('Retry later')).toBeInTheDocument()
+    expect(screen.getByText('The service is being checked.')).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: 'support@example.com' })).toHaveAttribute('href', 'mailto:support@example.com')
+    expect(screen.getByRole('img', { name: 'Processing' })).toHaveAttribute('src', '/assets/images/weekly-facts-no-data.svg')
+    expect(screen.queryByText('Metric that must not render')).not.toBeInTheDocument()
   })
 
   it('renders the title widget beside the Summary title', () => {
@@ -182,7 +233,7 @@ describe('SummaryPage Seasonal', () => {
       { cardName: 'earlier', cardType: 'summary', cardTitle: 'Earlier', jsId: 'js-earlier', seq: 3 },
     ]
     seasonal = seasonalFixture
-    cardStatus = { later: { sequence: 3 }, earlier: { sequence: 1 }, seasonal: { sequence: 2, summary: 1 } }
+    cardStatus = { later: { summary: 1, sequence: 3 }, earlier: { summary: 1, sequence: 1 }, seasonal: { sequence: 2, summary: 1 } }
     const register = vi.fn<CardsPreviewContextValue['registerPageCards']>(() => () => {})
     renderPage(register)
     expect(screen.getByText('SUMMER EVENT')).toBeInTheDocument()
@@ -205,7 +256,7 @@ describe('SummaryPage Seasonal', () => {
     levelDesc = 'Store'
     seasonal = seasonalFixture
     genericCards = [{ cardName: 'earlier', cardType: 'summary', cardTitle: 'Earlier', jsId: 'js-earlier' }]
-    cardStatus = { earlier: { sequence: 99 }, seasonal: { summary: 1, sequence: 0 }, profileCard: { sequence: 100 } }
+    cardStatus = { earlier: { summary: 1, sequence: 99 }, seasonal: { summary: 1, sequence: 0 }, profileCard: { sequence: 100 } }
     renderPage()
     await waitFor(() => expect(screen.getByText('STORE PROFILE')).toBeInTheDocument())
     expect([...document.querySelectorAll('.metric-card-slot > [id]')].map(el => el.id)).toEqual(['js-earlier', seasonal.jsId, 'js-profile-card'])

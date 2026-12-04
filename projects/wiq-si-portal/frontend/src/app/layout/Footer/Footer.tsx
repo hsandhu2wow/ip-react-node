@@ -2,20 +2,16 @@
 // Scroll handling mutates the DOM directly via refs (as Angular does) so that
 // scrolling never triggers React re-renders.
 import { useEffect, useRef } from 'react'
-import { useLocation } from 'react-router-dom'
+import { matchPath, useLocation } from 'react-router-dom'
 import styles from './Footer.module.scss'
 
 export function Footer() {
   const { pathname } = useLocation()
-  const disableBackToTopBtn = pathname.includes('weekly')
+  const isWeekly = pathname.includes('weekly')
+  const hideBackToTop = isWeekly || !!matchPath('/quick-facts/myplan', pathname)
   const footerRef = useRef<HTMLElement>(null)
   const backToTopRef = useRef<HTMLDivElement>(null)
   const prevScrollPos = useRef(window.pageYOffset)
-  const disableRef = useRef(disableBackToTopBtn)
-
-  useEffect(() => {
-    disableRef.current = disableBackToTopBtn
-  }, [disableBackToTopBtn])
 
   useEffect(() => {
     const resizeObserver = new ResizeObserver(() => {
@@ -42,8 +38,11 @@ export function Footer() {
         }
       }
 
-      // Early returns intentionally skip updating prevScrollPos, mirroring Angular.
-      if (disableRef.current) return
+      if (backToTop?.hidden) {
+        // Weekly skips scroll tracking in Angular; My Plan hides only the button.
+        if (!isWeekly) prevScrollPos.current = currentScrollPos
+        return
+      }
       if (isReachBottom) {
         backToTop?.setAttribute('style', 'visibility:visible')
         return
@@ -62,7 +61,7 @@ export function Footer() {
       resizeObserver.disconnect()
       window.removeEventListener('scroll', onScroll)
     }
-  }, [])
+  }, [isWeekly])
 
   const goToTop = () => {
     setTimeout(() => {
@@ -84,7 +83,7 @@ export function Footer() {
         className={styles.btnBackToTop}
         id="btnBackToTop"
         onClick={goToTop}
-        hidden={disableBackToTopBtn}
+        hidden={hideBackToTop}
       >
         <span>Back to top</span>
         <span className="material-icons">keyboard_arrow_up</span>

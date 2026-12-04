@@ -19,6 +19,7 @@ import { ProfileCard } from '../components/ProfileCard/ProfileCard'
 import { StellaPanel } from '../../../shared/components/StellaPanel/StellaPanel'
 import { useNotifyPageLoaded } from '../../../shared/context/PageLoadedContext'
 import { TitleWidget } from '../components/TitleWidget/TitleWidget'
+import { Spinner } from '../../../shared/components/Spinner/Spinner'
 
 export function SummaryPage() {
   const { isLoaded, selectedBreakdownAxis, selectedNode } = useFilter()
@@ -35,6 +36,7 @@ export function SummaryPage() {
   const cards: ISQFMetricCard[] = enrichedQuery.data
   const seasonalQuery = useSeasonalCard(cardStatus.seasonal)
   const seasonalCard = seasonalQuery.data?.[0]
+  const pageError = enrichedQuery.pageError
   // Angular sqf-summary-home notifies once the summary request settles (success or error)
   // and the seasonal matrix, when configured, has loaded
   useNotifyPageLoaded(!isLoading && !seasonalQuery.isLoading)
@@ -58,7 +60,9 @@ export function SummaryPage() {
   type Slot = { node: ReactNode; card?: ISQFMetricCard | ISeasonalCard }
   const slots = orderSummaryCards<Slot>(
     cardStatus,
-    cards.filter(c => !c.hidden).map(card => ({ name: card.cardName, value: { node: renderCard(card), card } })),
+    cards
+      .filter(card => !card.hidden && Boolean(cardStatus[card.cardName]?.summary))
+      .map(card => ({ name: card.cardName, value: { node: renderCard(card), card } })),
     [
       ...(showSeasonalCard
         ? [{ name: 'seasonal', value: { card: seasonalCard, node: <div key="seasonal" className="metric-card-slot"><SeasonalSummaryCard card={seasonalCard} supportEmail={supportEmail} /></div> } }]
@@ -73,10 +77,7 @@ export function SummaryPage() {
     ],
   )
   // The profile card is not part of the page export (Angular previewTriggered$)
-  const previewCards = slots.flatMap(slot => (slot.card ? [slot.card] : []))
-
-  // Show skeleton cards while loading (show 6 placeholders)
-  const SKELETON_COUNT = 6
+  const previewCards = pageError ? [] : slots.flatMap(slot => (slot.card ? [slot.card] : []))
 
   return (
     <main className={styles.page}>
@@ -108,12 +109,20 @@ export function SummaryPage() {
 
         <div className="card-grid" ref={gridRef}>
           {isLoading
-            ? Array.from({ length: SKELETON_COUNT }).map((_, i) => (
-                <div key={i} className="metric-card-slot">
-                  <SummaryCard isLoading />
-                </div>
-              ))
-            : slots.map(slot => slot.node)}
+            ? <div className={styles.loadingState}><Spinner diameter={64} label="Loading summary" /></div>
+            : pageError
+              ? (
+                <section className={styles.pageError} role="alert" data-testid="summary-page-error">
+                  <img className={styles.pageErrorImage} src="/assets/images/weekly-facts-no-data.svg" alt="Processing" />
+                  <h2 className={styles.pageErrorTitle}>{pageError.errorTitle}</h2>
+                  <div className={styles.pageErrorMessage}>
+                    {pageError.errorMsg}
+                    {pageError.subErrorMsg && <p className={styles.pageErrorSubMessage}>{pageError.subErrorMsg}</p>}
+                    {pageError.email && <a href={`mailto:${pageError.email}`}>{pageError.email}</a>}
+                  </div>
+                </section>
+              )
+              : slots.map(slot => slot.node)}
         </div>
       </div>
       </StellaPanel>

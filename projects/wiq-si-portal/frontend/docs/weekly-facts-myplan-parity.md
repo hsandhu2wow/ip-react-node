@@ -23,6 +23,17 @@ existing React code, not missing Angular functionality or browser pixels.
 
 ## Baseline and evidence
 
+### Current scope decision: December 3, 2026
+
+The current Angular master comparison (`f70043094228af5cd369786314a32338b6a80181`)
+contains optional Graph and Map routes for both Weekly Facts and My Plan. The
+user explicitly deferred those routes on December 3, 2026. They are not part of
+the current migration task or its acceptance gates; do not implement them
+unless the user reopens the scope. This is a scope decision, not a claim that
+the routes are absent from Angular or already migrated. Continue to address
+the confirmed default-table, shared-action and readiness gaps described in the
+current assessment.
+
 ### Latest continuation: November 18 tooltip parity
 
 The table tooltip follow-up compares Angular `origin/master` at `2668b4a1b`.
@@ -57,8 +68,11 @@ mouse-hover behavior, not touch or keyboard-focus parity.
 ### Latest continuation: November 16 Angular master alignment
 
 Compared against Angular `origin/master` at `000573d97` (November 16).
-`wf-trend-map` and `wf-one-up` exist only on unreleased branches and are
-out of scope. Master changes ported to React:
+At that historical reference, `wf-trend-map` and `wf-one-up` existed only on
+unreleased branches. The December 3
+[scope decision](#current-scope-decision-december-3-2026) supersedes that
+historical availability statement for current work. Master changes ported to
+React:
 
 | Angular master | React |
 |---|---|

@@ -541,6 +541,9 @@ describe('TrendPage', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Show variance' }));
     fireEvent.click(screen.getByRole('button', { name: 'Expand all measures' }));
     expect(screen.getByText('Other metric')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Show variance' }));
+    expect(screen.queryByText('Other metric')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Expand all measures' }));
     mockQuery({ ...page });
     rerender(<TrendPage metric={metric} />);
     expect(screen.getByRole('checkbox', { name: 'Show variance' })).toBeChecked();
@@ -582,6 +585,57 @@ describe('TrendPage', () => {
     expect(screen.getByText('Weekly Facts - New view')).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Select date' })).toHaveTextContent('New latest');
     expect(screen.getByText('Time period:').parentElement).toHaveTextContent('Time period: New location period');
+  });
+
+  it('keeps the available Weekly view and rebuilds its KPI groups across location changes', () => {
+    const location = (childCode: string): WfPageData => ({
+      ...baseWfData, childCode,
+      cards: [baseWfData.cards[0], {
+        key: 'measures', displayName: 'Measures',
+        cardContents: { tableData: {
+          headers: ['Group', 'Measure', childCode],
+          kpiFilterEnabled: true,
+          data: ([
+            ['Operations', 2, 'Inventory Pulse', ''],
+            ['Operations', 0, 'Availability', 'KPI'],
+            ['Safety', 1, 'Safety Score', 'KPI'],
+          ] as const).map(([group, rowSpan, measure, tags]) => [
+            { columnid: 0, displayValue: group, rowSpan, value: '' },
+            { columnid: 1, displayValue: measure, tags, value: '' },
+            { columnid: 2, displayValue: childCode, value: childCode },
+          ]),
+        } },
+      }],
+    });
+    const query = vi.mocked(useTrendDataModule.useTrendData);
+    const respond = (data?: WfPageData) => query.mockReturnValue({
+      data, isLoading: !data, isError: false,
+    } as ReturnType<typeof query>);
+    const a = location('fixture-a'), b = location('fixture-b');
+    respond(a);
+    const { rerender } = render(<TrendPage metric="weekly" />);
+    choose('Select tab', 'Measures');
+
+    for (const [index, page] of [a, b, a].entries()) {
+      if (index > 0) {
+        respond();
+        rerender(<TrendPage metric="weekly" />);
+        expect(screen.queryByRole('table')).not.toBeInTheDocument();
+        respond(page);
+        rerender(<TrendPage metric="weekly" />);
+      }
+      expect(screen.getByRole('combobox', { name: 'Select tab' })).toHaveTextContent('Measures');
+      expect(screen.getByRole('columnheader', { name: page.childCode })).toBeVisible();
+      expect(screen.queryByText('Inventory Pulse')).not.toBeInTheDocument();
+      expect(screen.getByRole('cell', { name: 'Operations' })).toHaveProperty('rowSpan', 1);
+      expect(screen.getByRole('cell', { name: 'Safety Score KPI' })).toBeVisible();
+      expect(document.querySelectorAll('tbody .wf-table__spacer-row')).toHaveLength(1);
+      fireEvent.click(screen.getByRole('button', { name: 'Expand all measures' }));
+      expect(screen.getByText('Inventory Pulse')).toBeVisible();
+      expect(screen.getByRole('cell', { name: 'Operations' })).toHaveProperty('rowSpan', 2);
+      expect(screen.getByRole('cell', { name: 'Safety' })).toHaveProperty('rowSpan', 1);
+      expect(document.querySelectorAll('tbody .wf-table__spacer-row')).toHaveLength(1);
+    }
   });
 
   it('uses the newly selected table expansion default while retaining the page variance choice', () => {
@@ -653,6 +707,8 @@ describe('TrendPage', () => {
       data: { ...data }, isLoading: false, isError: false,
     });
     rerender(<TrendPage metric={metric} />);
+    expect(screen.getByRole('combobox', { name: 'Select tab' })).toHaveTextContent('Sales');
+    choose('Select tab', 'Trend');
     expect(screen.getByRole('combobox', { name: 'Breakdown view' })).toHaveTextContent('Stores');
   });
 

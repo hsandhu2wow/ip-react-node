@@ -153,6 +153,7 @@ export interface ISQFMetricCard {
   breakdownLabelOverride?: string
   cardTitle?: string
   cardHeader?: string
+  cardHeaderIcon?: string
   reportingPeriod?: string
   seq?: number
   location?: string
@@ -306,13 +307,24 @@ export type ISQFPeriodValue = ISQFMetricCard[] | { cards: ISQFMetricCard[]; sort
 
 /** summaryCards / detailCard response: only periods that have data are present */
 export type ISQFPeriodResponse = Partial<Record<Period, ISQFPeriodValue>> & {
-  widget_card?: IQuickFactsTitleWidget
+  widget_card?: IQuickFactsTitleWidget | null
 }
 
 export type ISQFCardsResponse =
   | ISQFPeriodResponse
   | ISQFMetricCard[]
-  | { cards: ISQFMetricCard[]; sortBy?: string; widget_card?: IQuickFactsTitleWidget }
+  | { cards: ISQFMetricCard[]; sortBy?: string; widget_card?: IQuickFactsTitleWidget | null }
+
+/** Page-level error returned as a single record in a summary response. */
+export interface ISQFSummaryPageError {
+  hasError: true
+  errorTitle: string
+  errorMsg: string
+  subErrorMsg?: string
+  email?: string
+}
+
+export type ISQFSummaryCardsResponse = ISQFCardsResponse | [ISQFSummaryPageError]
 
 /** Legacy Seasonal API, separate from the v4 generic metric-card payload. */
 export interface ISeasonalChartAPI { Day: string; Sales: string }

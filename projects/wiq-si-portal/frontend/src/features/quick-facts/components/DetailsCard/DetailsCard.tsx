@@ -3,7 +3,6 @@ import { createPortal } from 'react-dom'
 import type { ISQFMetricCard, ISQFInfoNumber, IQFTree, BreakdownAxis } from '../../../../shared/types/sqf.types'
 import { useAxisCard } from '../../hooks/useAxisCard'
 import { isLegacyBreakdownCard } from '../../utils/breakdown'
-import { MetricCardSkeleton } from '../MetricCard/MetricCardSkeleton'
 import { MetricCardChart } from '../MetricCard/MetricCardChart'
 import { MetricCardTable } from '../MetricCard/MetricCardTable'
 import { MetricCardTabs } from '../MetricCard/MetricCardTabs'
@@ -15,6 +14,7 @@ import { useOptionalFilter } from '../../../../shared/context/FilterContext'
 import { sendQFDataToAnalytics } from '../../../../shared/utils/analytics'
 import { REPORTING_PERIODS, isCutOffTimePast, formatUpdatedTime } from '../../../../shared/utils/formatters'
 import styles from './DetailsCard.module.scss'
+import { Spinner } from '../../../../shared/components/Spinner/Spinner'
 
 const RED = '#eb5757'
 const NEUTRAL = '#ebecec'
@@ -199,7 +199,13 @@ export function DetailsCard({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [breakdownAxisChangeCount])
 
-  if (isLoading) return <MetricCardSkeleton />
+  if (isLoading) {
+    return (
+      <div className={`${styles.card} ${styles.loadingCard}`} data-testid="details-card-loading">
+        <Spinner diameter={50} label="Loading metric details" />
+      </div>
+    )
+  }
   if (!card || card.hidden) return null
 
   // ── Resolve content card ────────────────────────────────────────────────
@@ -390,6 +396,7 @@ export function DetailsCard({
                     }`}
                   >
                     <MetricCardChart
+                      key={isLegacy && chartData.chartType === 'gauge' ? JSON.stringify(selectedFilters) : undefined}
                       chartData={chartData}
                       height={chartData.chartType === 'bar' || chartData.chartType === 'horizontalBar' ? 156 : 180}
                     />
