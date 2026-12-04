@@ -358,7 +358,7 @@ body {
   font-family: Arial, "Helvetica Neue", Helvetica, sans-serif;
   font-size: 12px;
   line-height: 1.4;
-  max-width: 340px;
+  max-width: min(340px, calc(100vw - 16px));
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
   pointer-events: none;
 }
@@ -402,6 +402,7 @@ body {
 
 .wf-tt__section {
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
@@ -412,6 +413,7 @@ body {
 .wf-tt__stores-label {
   font-size: 10px;
   font-weight: 600;
+  white-space: nowrap;
   opacity: 0.75;
   margin-bottom: 4px;
   letter-spacing: 0.3px;
@@ -447,7 +449,7 @@ body {
 
 @media (min-width: 769px) {
   .wf-html-tooltip-panel {
-    max-width: none;
+    max-width: calc(100vw - 16px);
   }
 
   .wf-tt__store-name {

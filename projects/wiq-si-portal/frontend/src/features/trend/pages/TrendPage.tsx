@@ -71,7 +71,10 @@ export function TrendPage({ metric }: TrendPageProps) {
     setPreviousData(wfData);
     setPreviousMetric(metric);
     setPageVersion(version => version + 1);
-    setDesktopSelection(createTrendSelection(wfData));
+    // Keep the view through the loading gap between location responses.
+    if (wfData || previousMetric !== metric) {
+      setDesktopSelection(createTrendSelection(wfData, false, previousMetric === metric ? desktopSelection.cardKey : undefined));
+    }
     setMobileSelection(createTrendSelection(wfData, true));
     setShowVariance(wfData?.varianceFlag?.value ?? false);
     setPopup(null);
@@ -95,6 +98,10 @@ export function TrendPage({ metric }: TrendPageProps) {
     setPreviousTable(tableData);
     setIsExpanded(defaultExpanded);
   }
+  const toggleVariance = () => {
+    setShowVariance(value => !value);
+    setIsExpanded(defaultExpanded);
+  };
 
   const subscriptionEnabled = !isError && !!wfData?.is_web_subscription_enabled;
   const openSubscription = useCallback(() => setSubscriptionOpen(true), []);
@@ -131,10 +138,10 @@ export function TrendPage({ metric }: TrendPageProps) {
     if (initialEvent.current?.data === wfData && initialEvent.current.metric === metric &&
       initialEvent.current.location === locationCode) return;
     initialEvent.current = { data: wfData, metric, location: locationCode };
-    // Angular's desktop initializer emits tabChanged before its mobile initializer runs.
-    const first = createTrendSelection(wfData);
-    if (first.contents) track('TabChanged', wfData.cards[0]?.displayName);
-  }, [wfData, metric, isLoading, isError, filter?.isLoaded, locationCode, track]);
+    if (desktopSelection.contents) {
+      track('TabChanged', wfData.cards.find(card => card.key === desktopSelection.cardKey)?.displayName);
+    }
+  }, [wfData, metric, isLoading, isError, filter?.isLoaded, locationCode, track, desktopSelection]);
   const [userDetails, setUserDetails] = useState<IUserDetails | null>(null);
   useEffect(() => {
     if (!filter?.isLoaded) return;
@@ -317,7 +324,7 @@ export function TrendPage({ metric }: TrendPageProps) {
                   type="checkbox"
                   className={styles.toggleInput}
                   checked={showVariance}
-                  onChange={(e) => setShowVariance(e.target.checked)}
+                  onChange={toggleVariance}
                 />
                 <span className={styles.toggleThumb} />
               </span>
@@ -357,7 +364,7 @@ export function TrendPage({ metric }: TrendPageProps) {
             {showVarianceToggleEnabled && (
               <button type="button" className={styles.mobileVariance}
                 aria-label={`${showVarianceLabel} ${showVariance ? 'On' : 'Off'}`} aria-pressed={showVariance}
-                onClick={() => setShowVariance(value => !value)}>
+                onClick={toggleVariance}>
                 <span><span className="material-icons" aria-hidden="true">trending_up</span>{showVarianceLabel}</span>
                 <span>{showVariance ? 'On' : 'Off'}</span>
                 <span aria-hidden="true" className={`${styles.toggleSwitch} ${showVariance ? styles.toggleSwitchOn : ''}`}>
